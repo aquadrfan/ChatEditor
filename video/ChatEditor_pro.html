@@ -1,0 +1,3307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>ChatEditor · 对话编辑器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --font-ui: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 14px;
+  }
+  html[data-theme="dark"]{
+    --bg: #14161a;
+    --bg-elevated: #1b1e24;
+    --panel: #1f232a;
+    --panel-alt: #20252d;
+    --panel-hover: #262b33;
+    --border: #2b2f38;
+    --border-strong: #3a3f4a;
+    --text: #ece8dd;
+    --text-dim: #9ba0aa;
+    --text-faint: #6b707a;
+    --accent: #e3a857;
+    --accent-strong: #f0be7a;
+    --accent-ink: #1b1508;
+    --danger: #d5665c;
+    --danger-ink: #2a0d0b;
+    --self-bubble: #313a48;
+    --other-bubble: #262a31;
+    --overlay: rgba(8,9,11,0.68);
+    --shadow: 0 12px 32px rgba(0,0,0,0.45);
+    --input-bg: #181b20;
+    --scrollbar: #383e48;
+  }
+  html[data-theme="light"]{
+    --bg: #eceeec;
+    --bg-elevated: #f5f6f4;
+    --panel: #ffffff;
+    --panel-alt: #f2f3f1;
+    --panel-hover: #e9ebe8;
+    --border: #d8dad6;
+    --border-strong: #c3c6c1;
+    --text: #1b1d1f;
+    --text-dim: #5b5f63;
+    --text-faint: #898d90;
+    --accent: #b9782e;
+    --accent-strong: #9c6425;
+    --accent-ink: #fffdf8;
+    --danger: #a8362f;
+    --danger-ink: #fff5f4;
+    --self-bubble: #e4e1d6;
+    --other-bubble: #eef0ed;
+    --overlay: rgba(20,20,18,0.42);
+    --shadow: 0 12px 28px rgba(30,30,25,0.16);
+    --input-bg: #ffffff;
+    --scrollbar: #cfd2cc;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:var(--font-ui); font-size:14px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--accent); color:var(--accent-ink); }
+  ::-webkit-scrollbar{ width:9px; height:9px; }
+  ::-webkit-scrollbar-thumb{ background:var(--scrollbar); border-radius:8px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  button{ font-family:inherit; }
+  input, textarea, select{ font-family:inherit; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible{
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  a{ color:inherit; }
+  #app{ height:100vh; height:100dvh; overflow:hidden; }
+
+  /* ---------- sprocket strip signature element ---------- */
+  .sprocket{
+    height:9px; flex:none;
+    background-color:var(--border-strong);
+    background-image: radial-gradient(circle, var(--bg) 2.1px, transparent 2.3px);
+    background-size: 15px 9px;
+    background-position: 7px center;
+  }
+
+  /* ---------- app shell ---------- */
+  .shell{ display:flex; flex-direction:column; height:100%; }
+  .header{
+    flex:none; display:flex; align-items:center; gap:14px;
+    padding:10px 16px; background:var(--bg-elevated); border-bottom:1px solid var(--border);
+  }
+  .brand{ display:flex; align-items:center; gap:9px; margin-right:6px; }
+  .brand-mark{
+    width:22px; height:22px; border-radius:5px; background:var(--accent); color:var(--accent-ink);
+    display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-weight:600; font-size:12px;
+    flex:none;
+  }
+  .brand-name{ font-weight:600; letter-spacing:0.2px; white-space:nowrap; }
+  .brand-dirty{ width:6px; height:6px; border-radius:50%; background:var(--accent); margin-left:2px; display:none; flex:none; }
+  .brand-dirty.show{ display:block; }
+  .header-actions{ display:flex; align-items:center; gap:6px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
+  .header-actions::-webkit-scrollbar{ display:none; }
+  .header-right{ display:flex; align-items:center; gap:6px; flex:none; margin-left:auto; }
+  .btn{
+    display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+    padding:7px 12px; border-radius:var(--radius-md); border:1px solid var(--border-strong);
+    background:var(--panel); color:var(--text); cursor:pointer; font-size:13px; font-weight:500;
+    transition: background .12s ease, border-color .12s ease, transform .05s ease;
+  }
+  .btn:hover{ background:var(--panel-hover); }
+  .btn:active{ transform:translateY(1px); }
+  .btn svg{ width:14px; height:14px; flex:none; }
+  .btn-primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .btn-primary:hover{ background:var(--accent-strong); border-color:var(--accent-strong); }
+  .btn-ghost{ background:transparent; border-color:transparent; }
+  .btn-ghost:hover{ background:var(--panel-hover); }
+  .btn-danger{ color:var(--danger); border-color:var(--border-strong); }
+  .btn-danger:hover{ background:var(--danger); color:var(--danger-ink); border-color:var(--danger); }
+  .btn-icon{ padding:7px; }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .seg{ display:flex; border:1px solid var(--border-strong); border-radius:var(--radius-md); overflow:hidden; flex:none; }
+  .seg button{
+    border:none; background:var(--panel); color:var(--text-dim); padding:7px 13px; font-size:13px; font-weight:500;
+    cursor:pointer; display:flex; align-items:center; gap:6px;
+  }
+  .seg button + button{ border-left:1px solid var(--border-strong); }
+  .seg button.active{ background:var(--accent); color:var(--accent-ink); }
+  .seg button:hover:not(.active){ background:var(--panel-hover); }
+
+  /* ---------- editor body ---------- */
+  .body{ flex:1; display:flex; min-height:0; position:relative; }
+  .sidebar{
+    width:308px; flex:none; background:var(--bg-elevated); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .tabbar{ display:flex; flex:none; border-bottom:1px solid var(--border); }
+  .tabbar button{
+    flex:1; padding:11px 8px; background:transparent; border:none; color:var(--text-faint);
+    font-size:13px; font-weight:600; cursor:pointer; border-bottom:2px solid transparent; letter-spacing:.2px;
+  }
+  .tabbar button.active{ color:var(--accent); border-bottom-color:var(--accent); }
+  .sidebar-scroll{ flex:1; overflow-y:auto; padding:16px; }
+  .field{ margin-bottom:16px; }
+  .field-label{ display:block; font-size:11.5px; font-weight:600; color:var(--text-faint); text-transform:uppercase; letter-spacing:.5px; margin-bottom:7px; }
+  .field-hint{ font-size:12px; color:var(--text-faint); margin-top:6px; line-height:1.5; }
+  input[type=text], input[type=password], input[type=number], textarea, select{
+    width:100%; background:var(--input-bg); border:1px solid var(--border-strong); border-radius:var(--radius-sm);
+    color:var(--text); padding:9px 10px; font-size:13.5px;
+  }
+  textarea{ resize:vertical; min-height:64px; }
+  input[type=color]{
+    -webkit-appearance:none; appearance:none; width:36px; height:32px; border:1px solid var(--border-strong);
+    border-radius:var(--radius-sm); background:var(--input-bg); padding:2px; cursor:pointer; flex:none;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper{ padding:0; }
+  input[type=color]::-webkit-color-swatch{ border:none; border-radius:2px; }
+  .color-row{ display:flex; align-items:center; gap:9px; }
+  .color-row .color-label{ font-size:12.5px; color:var(--text-dim); }
+  .color-row .clear-color{ font-size:11.5px; color:var(--text-faint); background:none; border:none; cursor:pointer; text-decoration:underline; padding:0; }
+  .radio-row{ display:flex; gap:8px; }
+  .radio-chip{
+    flex:1; text-align:center; padding:8px 6px; border:1px solid var(--border-strong); border-radius:var(--radius-sm);
+    font-size:13px; cursor:pointer; color:var(--text-dim); user-select:none;
+  }
+  .radio-chip.active{ border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); }
+
+  .member-list{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+  .member-row{
+    display:flex; align-items:center; gap:9px; padding:8px; border-radius:var(--radius-md); border:1px solid transparent;
+    cursor:pointer; background:var(--panel);
+  }
+  .member-row:hover{ background:var(--panel-hover); }
+  .member-row.selected{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .avatar{
+    width:32px; height:32px; border-radius:50%; flex:none; overflow:hidden; display:flex; align-items:center; justify-content:center;
+    font-weight:600; font-size:13px; color:#fff; background-size:cover; background-position:center;
+  }
+  .member-row .avatar{ width:30px; height:30px; }
+  .member-meta{ min-width:0; flex:1; }
+  .member-name{ font-size:13.5px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .member-title{ font-size:11px; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .member-align-tag{ font-size:10.5px; color:var(--text-faint); font-family:var(--font-mono); flex:none; }
+
+  .empty-hint{
+    text-align:center; color:var(--text-faint); font-size:12.5px; padding:22px 10px; border:1px dashed var(--border-strong);
+    border-radius:var(--radius-md); line-height:1.7;
+  }
+  .avatar-editor{ display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .avatar-editor .avatar{ width:52px; height:52px; font-size:19px; }
+  .avatar-editor-actions{ display:flex; flex-direction:column; gap:6px; }
+  .avatar-editor-actions .btn{ padding:5px 10px; font-size:12px; }
+  .form-divider{ border:none; border-top:1px solid var(--border); margin:16px 0; }
+  .form-title{ font-size:13px; font-weight:600; margin:0 0 12px; display:flex; align-items:center; gap:7px; }
+  .form-title .avatar{ width:24px; height:24px; font-size:11px; }
+
+  /* ---------- main / stream ---------- */
+  .main{ flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .stream-wrap{ flex:1; overflow-y:auto; }
+  .stream-empty{
+    max-width:420px; margin:10vh auto; text-align:center; color:var(--text-faint); padding:0 5%; box-sizing:border-box;
+  }
+  .stream-empty .big{ font-size:32px; margin-bottom:10px; color:var(--text-faint); font-family:var(--font-mono); }
+  .stream-empty h3{ color:var(--text-dim); font-size:15px; margin:0 0 8px; font-weight:600; }
+  .stream-empty p{ font-size:12.5px; line-height:1.7; margin:0; }
+
+  .msg-row{ display:flex; gap:9px; padding:9px 4px; position:relative; align-items:flex-end; }
+  .msg-row.align-right{ flex-direction:row-reverse; }
+  .msg-row .avatar{ width:34px; height:34px; font-size:14px; }
+  .msg-col{ max-width:72%; display:flex; flex-direction:column; }
+  .msg-row.align-right .msg-col{ align-items:flex-end; }
+  .msg-row.align-left .msg-col{ align-items:flex-start; }
+  .msg-meta{ display:flex; align-items:baseline; gap:6px; margin-bottom:3px; padding:0 3px; }
+  .msg-name{ font-size:12px; font-weight:600; }
+  .msg-title{ font-size:10.5px; padding:1px 6px; border-radius:8px; font-weight:600; }
+  .msg-time{ font-size:10.5px; color:var(--text-faint); font-family:var(--font-mono); }
+  .bubble{ padding:9px 12px; border-radius:var(--radius-lg); font-size:14px; line-height:1.55; word-break:break-word; white-space:pre-wrap; }
+  .msg-row.align-right .bubble{ border-bottom-right-radius:4px; }
+  .msg-row.align-left .bubble{ border-bottom-left-radius:4px; }
+  .bubble.default-right{ background:var(--self-bubble); }
+  .bubble.default-left{ background:var(--other-bubble); }
+  .bubble img{ display:block; max-width:100%; border-radius:8px; cursor:zoom-in; }
+  .bubble.img-bubble{ padding:5px; }
+  .msg-system{ text-align:center; margin:12px auto; }
+  .msg-system span{
+    font-size:11.5px; color:var(--text-faint); background:color-mix(in srgb, var(--text-faint) 14%, transparent);
+    padding:4px 12px; border-radius:10px; display:inline-block;
+  }
+  .msg-controls{
+    position:absolute; top:2px; display:flex; gap:2px; background:var(--panel); border:1px solid var(--border-strong);
+    border-radius:var(--radius-sm); padding:2px; opacity:0; transition:opacity .1s ease; box-shadow:var(--shadow);
+  }
+  .msg-row:hover .msg-controls, .msg-system:hover .msg-controls{ opacity:1; }
+  .msg-row.align-right .msg-controls{ right:44px; }
+  .msg-row.align-left .msg-controls{ left:44px; }
+  .msg-system .msg-controls{ position:static; opacity:0; margin-top:4px; justify-content:center; display:inline-flex; }
+  .msg-system:hover .msg-controls{ opacity:1; }
+  .msg-controls button{ border:none; background:none; color:var(--text-dim); cursor:pointer; padding:5px; border-radius:3px; display:flex; }
+  .msg-controls button:hover{ background:var(--panel-hover); color:var(--text); }
+  .msg-controls svg{ width:13px; height:13px; }
+
+  /* ---------- composer ---------- */
+  .composer{ flex:none; border-top:1px solid var(--border); background:var(--bg-elevated); padding:12px 16px; }
+  .composer-row1{ display:flex; gap:8px; margin-bottom:9px; flex-wrap:wrap; }
+  .composer-row1 select{ flex:1; min-width:150px; }
+  .composer-row2{ display:flex; gap:8px; align-items:flex-end; }
+  .composer-row2 textarea{ flex:1; min-height:40px; max-height:120px; }
+  .composer-row2 .time-input{ width:88px; flex:none; }
+  .composer-disabled{ text-align:center; color:var(--text-faint); font-size:12.5px; padding:8px; }
+  .img-pick{
+    flex:1; min-width:150px; border:1px dashed var(--border-strong); border-radius:var(--radius-sm); padding:8px 10px;
+    display:flex; align-items:center; gap:9px; cursor:pointer; color:var(--text-dim); font-size:12.5px;
+  }
+  .img-pick:hover{ border-color:var(--accent); color:var(--accent); }
+  .img-preview-thumb{ width:34px; height:34px; border-radius:6px; object-fit:cover; flex:none; }
+
+  /* ---------- modal ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; background:var(--overlay); display:flex; align-items:center; justify-content:center;
+    z-index:100; padding:20px; backdrop-filter: blur(2px);
+  }
+  .modal{
+    width:100%; max-width:400px; background:var(--panel); border:1px solid var(--border-strong); border-radius:var(--radius-lg);
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .modal-head{ padding:16px 18px 4px; }
+  .modal-head h3{ margin:0 0 4px; font-size:15.5px; }
+  .modal-head p{ margin:0; font-size:12.5px; color:var(--text-faint); line-height:1.6; }
+  .modal-body{ padding:14px 18px; }
+  .modal-error{
+    background:color-mix(in srgb, var(--danger) 16%, transparent); color:var(--danger); border-radius:var(--radius-sm);
+    padding:8px 10px; font-size:12.5px; margin-top:10px; display:none;
+  }
+  .modal-error.show{ display:block; }
+  .modal-foot{ padding:12px 18px 18px; display:flex; justify-content:flex-end; gap:8px; }
+  .lightbox{ position:fixed; inset:0; background:rgba(0,0,0,.86); z-index:200; display:flex; align-items:center; justify-content:center; cursor:zoom-out; padding:24px; }
+  .lightbox img{ max-width:100%; max-height:100%; border-radius:6px; }
+
+  /* ---------- browse mode ---------- */
+  .browse-shell{ display:flex; flex-direction:column; height:100%; }
+  .browse-head{
+    flex:none; display:flex; align-items:center; gap:11px; padding:11px 16px; background:var(--bg-elevated); border-bottom:1px solid var(--border);
+  }
+  .browse-head .avatar{ width:32px; height:32px; font-size:13px; }
+  .browse-head-title{ font-weight:600; font-size:14.5px; }
+  .browse-head-sub{ font-size:11.5px; color:var(--text-faint); font-family:var(--font-mono); }
+  .browse-stream-wrap{ flex:1; overflow-y:auto; }
+  .reveal-in{ animation: reveal .32s ease both; }
+  @keyframes reveal{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .reveal-in{ animation:none; } }
+  .browse-controls{ flex:none; background:var(--bg-elevated); border-top:1px solid var(--border); }
+  .browse-controls-inner{ display:flex; align-items:center; gap:12px; padding:11px 16px; flex-wrap:wrap; }
+  .tape-counter{ font-family:var(--font-mono); font-size:12px; color:var(--text-dim); white-space:nowrap; letter-spacing:.5px; }
+  .play-lamp{
+    width:30px; height:30px; border-radius:50%; border:1px solid var(--border-strong); background:var(--panel);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; color:var(--text-dim);
+  }
+  .play-lamp.playing{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .play-lamp svg{ width:13px; height:13px; }
+  .interval-field{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-dim); }
+  .interval-field input{ width:56px; padding:5px 7px; font-size:12px; }
+  .browse-end-hint{ text-align:center; color:var(--text-faint); font-size:12px; padding:14px 0 4px; font-family:var(--font-mono); }
+
+  /* ---------- segmented backgrounds (mid-conversation background changes) ---------- */
+  .stream-segments{ display:flex; flex-direction:column; min-height:100%; }
+  .stream-seg-bg{ background-size:cover; background-position:center; padding:14px 5%; flex:none; }
+  .stream-seg-bg:last-child{ flex:1; }
+  .stream-wrap .stream-segments .stream-seg-bg:first-child{ padding-top:26px; }
+  .stream-wrap .stream-segments .stream-seg-bg:last-child{ padding-bottom:18px; }
+  .browse-stream-wrap .stream-segments .stream-seg-bg:first-child{ padding-top:22px; }
+  .stream-seg-inner{ max-width:640px; margin:0 auto; display:flex; flex-direction:column; gap:2px; }
+
+  /* ---------- style-change timeline marker ---------- */
+  .msg-style{ text-align:center; margin:14px auto; }
+  .msg-style .style-pill{
+    display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--accent); text-align:left;
+    background:color-mix(in srgb, var(--accent) 14%, transparent); padding:6px 12px 6px 10px; border-radius:11px; max-width:88vw;
+  }
+  .msg-style .style-pill svg{ width:12px; height:12px; flex:none; }
+  .msg-style .msg-controls{ position:static; opacity:0; margin-top:5px; justify-content:center; display:inline-flex; }
+  .msg-style:hover .msg-controls{ opacity:1; }
+
+  /* ---------- pro mode: custom card message bubble ---------- */
+  .msg-col.card-col{ max-width:min(88%, 460px); }
+  .card-bubble{ padding:0 !important; overflow:hidden; border:1px solid var(--border-strong); background:var(--panel); }
+  .card-title{ font-size:14.5px; font-weight:700; padding:10px 13px 9px; border-bottom:1px solid var(--border); }
+  .card-body{ padding:11px 13px; display:flex; flex-direction:column; gap:9px; }
+  .card-body:empty{ display:none; }
+  .card-text{ white-space:pre-wrap; word-break:break-word; line-height:1.55; }
+  .card-img{ display:block; max-width:100%; border-radius:6px; cursor:zoom-in; }
+  .card-table{ border-collapse:collapse; width:100%; font-size:12.5px; }
+  .card-table td{ border:1px solid var(--border-strong); padding:5px 7px; text-align:left; vertical-align:top; word-break:break-word; }
+  .card-table.has-header tr:first-child td{ font-weight:600; background:var(--panel-alt); }
+
+  /* ---------- pro mode: card editor ---------- */
+  .card-editor-block{ border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:10px; margin-bottom:10px; background:var(--panel-alt); }
+  .card-editor-block-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; gap:6px; }
+  .block-tag{ font-size:11px; font-weight:700; color:var(--text-faint); text-transform:uppercase; letter-spacing:.5px; }
+  .card-editor-block-actions{ display:flex; gap:2px; flex:none; }
+  .card-editor-block-actions button{ border:none; background:none; color:var(--text-dim); cursor:pointer; padding:4px; border-radius:3px; display:flex; }
+  .card-editor-block-actions button:hover{ background:var(--panel-hover); color:var(--text); }
+  .card-editor-block-actions button:disabled{ opacity:.3; cursor:not-allowed; }
+  .card-editor-block-actions svg{ width:13px; height:13px; }
+  .rt-toolbar{ display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .chip-toggle{
+    width:27px; height:27px; border:1px solid var(--border-strong); border-radius:6px; background:var(--panel); color:var(--text-dim);
+    cursor:pointer; font-size:12.5px; font-family:var(--font-ui); display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .chip-toggle.b{ font-weight:800; }
+  .chip-toggle.i{ font-style:italic; }
+  .chip-toggle.s{ text-decoration:line-through; }
+  .chip-toggle.active{ border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent); }
+  .rt-size-input{ width:58px !important; padding:5px 6px !important; font-size:12px !important; flex:none; }
+  .card-editor-add-row{ display:flex; gap:8px; margin-top:2px; }
+  .card-editor-add-row .btn{ flex:1; justify-content:center; font-size:12.5px; padding:8px; }
+  .ct-grid{ border-collapse:collapse; width:100%; margin-bottom:8px; table-layout:fixed; }
+  .ct-grid td{ border:1px solid var(--border-strong); padding:0; }
+  .ct-grid td input{ border:none; background:transparent; width:100%; padding:6px 7px; font-size:12.5px; border-radius:0; }
+  .ct-toolbar{ display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center; }
+  .ct-toolbar .btn{ font-size:12px; padding:5px 9px; }
+  .ct-toolbar .field-hint{ margin:0; }
+  .card-editor-img-prev{ max-width:100%; max-height:150px; border-radius:6px; margin-bottom:8px; display:block; }
+  .card-editor-title-row{ display:flex; gap:8px; align-items:center; }
+  .card-editor-title-row input[type=text]{ flex:1; }
+
+  /* ---------- pro mode: style-change modal ---------- */
+  .sc-row{ border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:10px 12px; margin-bottom:10px; }
+  .sc-row-head{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; cursor:pointer; user-select:none; }
+  .sc-row-head input[type=checkbox]{ width:15px; height:15px; accent-color:var(--accent); cursor:pointer; flex:none; }
+  .sc-row-body{ margin-top:10px; padding-left:23px; }
+  .sc-row-body[hidden]{ display:none; }
+  .sc-target-select{ margin-bottom:10px; }
+
+  /* ---------- pro mode toggle ---------- */
+  .btn-pro.active{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+
+  /* ---------- responsive ---------- */
+  .sidebar-toggle{ display:none; }
+  .sidebar-scrim{ display:none; }
+  @media (max-width: 880px){
+    .brand-name{ display:none; }
+    .header-actions .btn span.long{ display:none; }
+    .sidebar-toggle{ display:inline-flex; }
+    .sidebar{
+      position:fixed; z-index:60; top:0; bottom:0; left:0; width:82%; max-width:320px;
+      transform:translateX(-100%); transition:transform .18s ease; box-shadow:var(--shadow);
+    }
+    .sidebar.open{ transform:translateX(0); }
+    .sidebar-scrim.show{ display:block; position:fixed; inset:0; background:var(--overlay); z-index:55; }
+    .msg-col{ max-width:84%; }
+    .msg-col.card-col{ max-width:94%; }
+    .stream-seg-bg{ padding:14px 3%; }
+    .stream-wrap .stream-segments .stream-seg-bg:first-child{ padding-top:18px; }
+    .stream-wrap .stream-segments .stream-seg-bg:last-child{ padding-bottom:14px; }
+    .composer-row1{ flex-direction:column; }
+    .composer-row1 select{ width:100%; }
+  }
+  @media (max-width: 560px){
+    .header{ padding:9px 10px; gap:8px; }
+    .btn{ padding:7px 9px; }
+    .browse-controls-inner{ gap:8px; }
+  }
+  [hidden]{ display:none !important; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   0. small dom helper
+============================================================ */
+function h(tag, attrs, ...children){
+  attrs = attrs || {};
+  const node = document.createElement(tag);
+  for(const k in attrs){
+    const v = attrs[k];
+    if(v === undefined || v === null || v === false) continue;
+    if(k === 'class'){ node.className = v; }
+    else if(k === 'style' && typeof v === 'object'){ Object.assign(node.style, v); }
+    else if(k.slice(0,2) === 'on' && typeof v === 'function'){ node.addEventListener(k.slice(2).toLowerCase(), v); }
+    else if(k === 'html'){ node.innerHTML = v; }
+    else if(k === 'ref' && typeof v === 'function'){ v(node); }
+    else if(v === true){ node.setAttribute(k,''); }
+    else{ node.setAttribute(k, v); }
+  }
+  const flat = [];
+  (function flatten(arr){
+    for(const c of arr){
+      if(Array.isArray(c)) flatten(c);
+      else flat.push(c);
+    }
+  })(children);
+  for(const c of flat){
+    if(c === null || c === undefined || c === false) continue;
+    node.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+function clear(node){ while(node.firstChild) node.removeChild(node.firstChild); }
+function icon(path, extra){
+  const span = document.createElement('span');
+  span.style.display='inline-flex';
+  span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+  return span.firstChild;
+}
+const ICONS = {
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+  up: '<polyline points="18 15 12 9 6 15"/>',
+  down: '<polyline points="6 9 12 15 18 9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+  auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+  pause: '<rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/>',
+  next: '<polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/>',
+  reset: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+  back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  menu: '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  video: '<rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8.5 16 12 22 15.5 22 8.5" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor" stroke="none"/>',
+  table: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>',
+  palette: '<path d="M12 2a10 10 0 1 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A3.2 3.2 0 0 0 21 12.2C21 6.6 17 2 12 2z"/><circle cx="6.5" cy="11.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="9.7" cy="7.2" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.7" cy="7.2" r="1.3" fill="currentColor" stroke="none"/><circle cx="17.3" cy="11.5" r="1.3" fill="currentColor" stroke="none"/>',
+  cardicon: '<rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7" y1="14" x2="15" y2="14"/><line x1="7" y1="17" x2="12" y2="17"/>'
+};
+function ico(name, cls){ const n = icon(ICONS[name]); if(cls) n.setAttribute('class', cls); return n; }
+
+/* ============================================================
+   1. state
+============================================================ */
+let nextIdSeed = 1;
+function genId(prefix){ return prefix + '_' + (nextIdSeed++) + Math.random().toString(36).slice(2,6); }
+
+function freshState(){
+  return {
+    chatType: 'private',
+    chatName: '',
+    chatAvatar: null,
+    background: { type: 'color', color: '', image: null },
+    participants: [],
+    messages: []
+  };
+}
+let state = freshState();
+
+let ui = {
+  mode: 'edit',
+  theme: 'auto',
+  activeTab: 'settings',
+  selectedParticipantId: null,
+  sidebarOpen: false,
+  proMode: false,
+  composer: { senderId: '__system__', type: 'text', text: '', imageData: null, time: '' },
+  browse: { playMode: 'auto', intervalSec: 1.5, playing: false, revealed: 0, timer: null },
+  dirty: false,
+  currentFilename: null,
+  exporting: false,
+  exportBrightness: 0
+};
+
+function markDirty(){ ui.dirty = true; }
+function deepClone(x){ return JSON.parse(JSON.stringify(x)); }
+
+/* ---- pro-mode data shapes: custom cards & mid-conversation style changes ---- */
+function freshCard(){ return { title:'', titleColor:'', blocks:[] }; }
+function normalizeCard(c){
+  const f = freshCard();
+  if(!c || typeof c !== 'object') return f;
+  f.title = typeof c.title === 'string' ? c.title : '';
+  f.titleColor = typeof c.titleColor === 'string' ? c.titleColor : '';
+  if(Array.isArray(c.blocks)){
+    f.blocks = c.blocks.map(normalizeCardBlock).filter(Boolean);
+  }
+  return f;
+}
+function normalizeCardBlock(b){
+  if(!b || typeof b !== 'object') return null;
+  if(b.type === 'text'){
+    return {
+      id: b.id || genId('blk'), type:'text',
+      text: typeof b.text === 'string' ? b.text : '',
+      bold: !!b.bold, italic: !!b.italic, strike: !!b.strike,
+      color: typeof b.color === 'string' ? b.color : '',
+      size: Number(b.size) || 14
+    };
+  }
+  if(b.type === 'image'){
+    return { id: b.id || genId('blk'), type:'image', src: typeof b.src === 'string' ? b.src : '' };
+  }
+  if(b.type === 'table'){
+    let rows = Array.isArray(b.rows) && b.rows.length ? b.rows.map(r=> Array.isArray(r) ? r.map(c=>String(c==null?'':c)) : []) : [['',''],['','']];
+    const cols = Math.max(1, ...rows.map(r=>r.length));
+    rows = rows.map(r=>{ const rr = r.slice(0,cols); while(rr.length<cols) rr.push(''); return rr; });
+    return { id: b.id || genId('blk'), type:'table', rows, header: b.header !== false };
+  }
+  return null;
+}
+function freshStyleChange(){
+  return {
+    background: { enabled:false, type:'color', color:'', image:null },
+    chatName: { enabled:false, value:'' },
+    chatAvatar: { enabled:false, value:null },
+    participant: {
+      enabled:false, participantId:null,
+      name:{enabled:false,value:''},
+      avatar:{enabled:false,value:null},
+      title:{enabled:false,value:''},
+      titleColor:{enabled:false,value:'#e3a857'},
+      bubbleColor:{enabled:false,value:''},
+      textColor:{enabled:false,value:''}
+    }
+  };
+}
+function normalizeStyleChange(sc){
+  const f = freshStyleChange();
+  if(!sc || typeof sc !== 'object') return f;
+  if(sc.background && typeof sc.background === 'object'){
+    f.background.enabled = !!sc.background.enabled;
+    f.background.type = sc.background.type === 'image' ? 'image' : 'color';
+    f.background.color = typeof sc.background.color === 'string' ? sc.background.color : '';
+    f.background.image = typeof sc.background.image === 'string' ? sc.background.image : null;
+  }
+  if(sc.chatName && typeof sc.chatName === 'object'){
+    f.chatName.enabled = !!sc.chatName.enabled;
+    f.chatName.value = typeof sc.chatName.value === 'string' ? sc.chatName.value : '';
+  }
+  if(sc.chatAvatar && typeof sc.chatAvatar === 'object'){
+    f.chatAvatar.enabled = !!sc.chatAvatar.enabled;
+    f.chatAvatar.value = typeof sc.chatAvatar.value === 'string' ? sc.chatAvatar.value : null;
+  }
+  if(sc.participant && typeof sc.participant === 'object'){
+    f.participant.enabled = !!sc.participant.enabled;
+    f.participant.participantId = sc.participant.participantId || null;
+    for(const key of ['name','title','titleColor','bubbleColor','textColor']){
+      const src = sc.participant[key];
+      if(src && typeof src === 'object'){
+        f.participant[key].enabled = !!src.enabled;
+        f.participant[key].value = typeof src.value === 'string' ? src.value : '';
+      }
+    }
+    const av = sc.participant.avatar;
+    if(av && typeof av === 'object'){
+      f.participant.avatar.enabled = !!av.enabled;
+      f.participant.avatar.value = typeof av.value === 'string' ? av.value : null;
+    }
+  }
+  return f;
+}
+
+/* ---- timeline: resolves background / chat identity / participant overrides at each message index,
+   so a mid-conversation "style change" event only affects messages that come after it ---- */
+function computeStyleTimeline(){
+  let bg = { type: state.background.type, color: state.background.color, image: state.background.image };
+  let chatName = state.chatName;
+  let chatAvatar = state.chatAvatar;
+  let overrides = {};
+  const snapshots = [];
+  for(let i=0;i<state.messages.length;i++){
+    snapshots.push({ background: bg, chatName, chatAvatar, overrides });
+    const m = state.messages[i];
+    if(m.type === 'style' && m.styleChange){
+      const sc = m.styleChange;
+      if(sc.background && sc.background.enabled){
+        bg = { type: sc.background.type==='image'?'image':'color', color: sc.background.color||'', image: sc.background.image||null };
+      }
+      if(sc.chatName && sc.chatName.enabled){ chatName = sc.chatName.value || ''; }
+      if(sc.chatAvatar && sc.chatAvatar.enabled){ chatAvatar = sc.chatAvatar.value || null; }
+      if(sc.participant && sc.participant.enabled && sc.participant.participantId){
+        const pid = sc.participant.participantId;
+        const next = Object.assign({}, overrides[pid] || {});
+        const fmap = ['name','avatar','title','titleColor','bubbleColor','textColor'];
+        for(const key of fmap){
+          const f = sc.participant[key];
+          if(f && f.enabled){ next[key] = f.value; }
+        }
+        overrides = Object.assign({}, overrides, { [pid]: next });
+      }
+    }
+  }
+  return { snapshots, final: { background: bg, chatName, chatAvatar, overrides } };
+}
+function getEffectiveParticipant(pid, snapshot){
+  const base = getParticipant(pid);
+  if(!base) return null;
+  const ov = snapshot && snapshot.overrides ? snapshot.overrides[pid] : null;
+  if(!ov) return base;
+  return Object.assign({}, base, ov);
+}
+function bgKeyFor(bg){ return (bg && bg.type==='image') ? ('img|'+(bg.image||'')) : ('color|'+((bg&&bg.color)||'')); }
+function backgroundStyleForObj(bg){
+  if(bg && bg.type === 'image' && bg.image){ return { backgroundImage:'url(' + bg.image + ')', backgroundColor:'' }; }
+  return { backgroundImage:'none', backgroundColor: (bg && bg.color) || 'var(--bg)' };
+}
+function describeStyleChange(sc){
+  if(!sc) return '样式变更';
+  const parts = [];
+  if(sc.background && sc.background.enabled) parts.push('背景');
+  if(sc.chatName && sc.chatName.enabled) parts.push('对话名称');
+  if(sc.chatAvatar && sc.chatAvatar.enabled) parts.push('对话头像');
+  if(sc.participant && sc.participant.enabled && sc.participant.participantId){
+    const p = getParticipant(sc.participant.participantId);
+    const pname = p ? (p.name || '未命名成员') : '（已删除成员）';
+    const fields = [];
+    if(sc.participant.name && sc.participant.name.enabled) fields.push('名称');
+    if(sc.participant.avatar && sc.participant.avatar.enabled) fields.push('头像');
+    if(sc.participant.title && sc.participant.title.enabled) fields.push('称号');
+    if(sc.participant.titleColor && sc.participant.titleColor.enabled) fields.push('称号颜色');
+    if(sc.participant.bubbleColor && sc.participant.bubbleColor.enabled) fields.push('气泡颜色');
+    if(sc.participant.textColor && sc.participant.textColor.enabled) fields.push('文字颜色');
+    if(fields.length) parts.push(pname + '的' + fields.join('/'));
+  }
+  return parts.length ? parts.join('、') + ' 已更改' : '样式变更（未设置具体内容）';
+}
+
+/* ============================================================
+   2. theme
+============================================================ */
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+function effectiveTheme(){
+  if(ui.theme === 'auto') return mq.matches ? 'dark' : 'light';
+  return ui.theme;
+}
+function applyTheme(){ document.documentElement.setAttribute('data-theme', effectiveTheme()); }
+mq.addEventListener('change', ()=>{ if(ui.theme==='auto') applyTheme(); });
+function cycleTheme(){
+  ui.theme = ui.theme === 'auto' ? 'light' : ui.theme === 'light' ? 'dark' : 'auto';
+  applyTheme();
+  renderHeader();
+}
+
+/* ============================================================
+   3. image compression
+============================================================ */
+function compressImage(file, opts){
+  opts = opts || {};
+  const maxDim = opts.maxDim || 1280;
+  const quality = opts.quality || 0.85;
+  const maxBytes = opts.maxBytes || 700*1024;
+  const minQuality = opts.minQuality || 0.35;
+  return new Promise((resolve, reject)=>{
+    if(!file.type || file.type.indexOf('image/') !== 0){ reject(new Error('请选择图片文件')); return; }
+    const reader = new FileReader();
+    reader.onerror = ()=>reject(new Error('读取图片失败'));
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onerror = ()=>reject(new Error('图片解析失败'));
+      img.onload = ()=>{
+        let w = img.naturalWidth, h = img.naturalHeight;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        w = Math.max(1, Math.round(w*scale));
+        h = Math.max(1, Math.round(h*scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let q = quality;
+        let dataUrl = canvas.toDataURL('image/jpeg', q);
+        let bytes = Math.ceil((dataUrl.length - 22) * 3 / 4);
+        while(bytes > maxBytes && q > minQuality){
+          q -= 0.1;
+          dataUrl = canvas.toDataURL('image/jpeg', q);
+          bytes = Math.ceil((dataUrl.length - 22) * 3 / 4);
+        }
+        resolve({ dataUrl, width: w, height: h, bytes });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ============================================================
+   4. encryption (.ce container)
+============================================================ */
+const MAGIC = [0x43,0x45,0x46,0x31]; // "CEF1"
+async function deriveKey(password, salt){
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations:250000, hash:'SHA-256' },
+    keyMaterial,
+    { name:'AES-GCM', length:256 },
+    false,
+    ['encrypt','decrypt']
+  );
+}
+async function encryptProject(data, password){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const plaintext = new TextEncoder().encode(JSON.stringify(data));
+  const cipherBuf = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, plaintext);
+  const cipherBytes = new Uint8Array(cipherBuf);
+  const out = new Uint8Array(4 + 1 + 16 + 12 + cipherBytes.length);
+  let off = 0;
+  out.set(MAGIC, off); off += 4;
+  out[off] = 1; off += 1;
+  out.set(salt, off); off += 16;
+  out.set(iv, off); off += 12;
+  out.set(cipherBytes, off);
+  return out;
+}
+async function decryptProject(buffer, password){
+  const bytes = new Uint8Array(buffer);
+  if(bytes.length < 4+1+16+12){ throw new Error('文件已损坏或不是有效的 .ce 文件'); }
+  for(let i=0;i<4;i++){ if(bytes[i] !== MAGIC[i]) throw new Error('这不是有效的 ChatEditor 文件'); }
+  let off = 4;
+  off += 1; // version, currently unused beyond 1
+  const salt = bytes.slice(off, off+16); off += 16;
+  const iv = bytes.slice(off, off+12); off += 12;
+  const cipherBytes = bytes.slice(off);
+  const key = await deriveKey(password, salt);
+  let plainBuf;
+  try{
+    plainBuf = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, cipherBytes);
+  }catch(e){
+    throw new Error('密钥错误，或文件已损坏');
+  }
+  const json = new TextDecoder().decode(plainBuf);
+  return JSON.parse(json);
+}
+function downloadBytes(bytes, filename){
+  const blob = new Blob([bytes], { type:'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 3000);
+}
+
+/* ============================================================
+   5. helpers: participants / colors
+============================================================ */
+function getParticipant(id){ return state.participants.find(p=>p.id===id) || null; }
+function firstChar(name){
+  const s = (name||'').trim();
+  if(!s) return '?';
+  return Array.from(s)[0].toUpperCase();
+}
+function nameHash(str){
+  let h2 = 0;
+  for(let i=0;i<str.length;i++){ h2 = (h2*31 + str.charCodeAt(i)) >>> 0; }
+  return h2;
+}
+function letterAvatarColor(seed){
+  const hue = nameHash(String(seed)) % 360;
+  return 'hsl(' + hue + ', 42%, 45%)';
+}
+function buildAvatarNode(p, size){
+  const node = h('div', { class:'avatar', style:{ width:size+'px', height:size+'px', fontSize:Math.round(size*0.42)+'px' } });
+  if(p && p.avatar){
+    node.style.backgroundImage = 'url(' + p.avatar + ')';
+    node.style.color = 'transparent';
+  } else {
+    node.style.background = letterAvatarColor(p ? p.id : 'x');
+    node.textContent = firstChar(p ? p.name : '?');
+  }
+  return node;
+}
+function buildChatAvatarNode(size, avatarOverride, nameOverride){
+  const avatar = arguments.length > 1 ? avatarOverride : state.chatAvatar;
+  const name = arguments.length > 2 ? nameOverride : state.chatName;
+  const node = h('div', { class:'avatar', style:{ width:size+'px', height:size+'px', fontSize:Math.round(size*0.42)+'px' } });
+  if(avatar){
+    node.style.backgroundImage = 'url(' + avatar + ')';
+    node.style.color = 'transparent';
+  } else {
+    node.style.background = letterAvatarColor('chat_'+state.chatType);
+    node.textContent = firstChar(name || (state.chatType==='group' ? '群' : '聊'));
+  }
+  return node;
+}
+
+/* ============================================================
+   6. app root & layout containers
+============================================================ */
+const app = document.getElementById('app');
+let elHeader, elSidebar, elSidebarScrim, elStreamWrap, elComposer, elEditorRoot, elBrowseRoot;
+
+function buildShell(){
+  clear(app);
+  elEditorRoot = h('div', { class:'shell', id:'editor-shell' });
+  elBrowseRoot = h('div', { class:'shell', id:'browse-shell', hidden:true });
+  app.appendChild(elEditorRoot);
+  app.appendChild(elBrowseRoot);
+  buildEditorShell();
+  buildBrowseShell();
+}
+
+function buildEditorShell(){
+  clear(elEditorRoot);
+  elEditorRoot.appendChild(h('div', { class:'sprocket' }));
+  elHeader = h('div', { class:'header' });
+  const body = h('div', { class:'body' });
+  elSidebar = h('div', { class:'sidebar' });
+  elSidebarScrim = h('div', { class:'sidebar-scrim', onclick:()=>{ ui.sidebarOpen=false; syncSidebarOpen(); } });
+  const main = h('div', { class:'main' });
+  elStreamWrap = h('div', { class:'stream-wrap' });
+  elComposer = h('div', { class:'composer' });
+  main.appendChild(elStreamWrap);
+  main.appendChild(elComposer);
+  body.appendChild(elSidebar);
+  body.appendChild(elSidebarScrim);
+  body.appendChild(main);
+  elEditorRoot.appendChild(elHeader);
+  elEditorRoot.appendChild(body);
+
+  renderHeader();
+  renderSidebar();
+  renderStream();
+  renderComposer();
+}
+
+function syncSidebarOpen(){
+  elSidebar.classList.toggle('open', ui.sidebarOpen);
+  elSidebarScrim.classList.toggle('show', ui.sidebarOpen);
+}
+
+/* ============================================================
+   7. header
+============================================================ */
+function renderHeader(){
+  clear(elHeader);
+  const brand = h('div', { class:'brand' },
+    h('button', { class:'btn btn-icon sidebar-toggle', title:'菜单', onclick:()=>{ ui.sidebarOpen=!ui.sidebarOpen; syncSidebarOpen(); } }, ico('menu')),
+    h('div', { class:'brand-mark' }, 'CE'),
+    h('div', { class:'brand-name' }, 'ChatEditor'),
+    h('div', { class:'brand-dirty' + (ui.dirty ? ' show' : ''), title:'有未导出的更改' })
+  );
+
+  const actions = h('div', { class:'header-actions' },
+    h('button', { class:'btn', title:'新建对话', onclick:onNewProject }, ico('plus'), h('span', {class:'long'}, '新建')),
+    h('button', { class:'btn', title:'打开 .ce 文件', onclick:onOpenClick }, ico('folder'), h('span', {class:'long'}, '打开 .ce')),
+    h('button', { class:'btn btn-primary', title:'导出加密 .ce 文件', onclick:onExportClick }, ico('save'), h('span', {class:'long'}, '导出 .ce')),
+    h('button', { class:'btn', title:'把对话 1:1 复刻导出为离线视频', onclick:onExportVideoClick }, ico('video'), h('span', {class:'long'}, '导出视频')),
+    h('button', { class:'btn btn-pro' + (ui.proMode ? ' active' : ''), title:'专业编辑模式：自定义卡片消息 · 对话中途更改背景/气泡/头像/称号/对话名称', onclick:toggleProMode }, ico('palette'), h('span', {class:'long'}, '专业模式')),
+    h('input', { type:'file', accept:'.ce', style:{display:'none'}, ref:n=>fileInputRef=n, onchange:onFileChosen })
+  );
+
+  const modeSeg = h('div', { class:'seg' },
+    h('button', { class: ui.mode==='edit' ? 'active' : '', onclick:()=>switchMode('edit') }, ico('edit'), '编辑'),
+    h('button', { class: ui.mode==='browse' ? 'active' : '', onclick:()=>switchMode('browse') }, ico('play'), '浏览')
+  );
+
+  const themeBtn = h('button', { class:'btn btn-icon btn-ghost', title:'主题：' + (ui.theme==='auto'?'跟随系统':ui.theme==='dark'?'深色':'浅色'), onclick:cycleTheme },
+    ico(ui.theme==='auto' ? 'auto' : ui.theme==='dark' ? 'moon' : 'sun')
+  );
+
+  const right = h('div', { class:'header-right' }, modeSeg, themeBtn);
+
+  elHeader.appendChild(brand);
+  elHeader.appendChild(actions);
+  elHeader.appendChild(right);
+}
+let fileInputRef = null;
+
+function switchMode(mode){
+  if(mode === ui.mode) return;
+  if(mode === 'browse' && state.messages.length === 0){
+    toast('还没有可浏览的消息，先在编辑模式下添加一些吧');
+    return;
+  }
+  ui.mode = mode;
+  elEditorRoot.hidden = mode !== 'edit';
+  elBrowseRoot.hidden = mode !== 'browse';
+  if(mode === 'browse'){ resetBrowse(); renderBrowse(); }
+  else { renderHeader(); }
+}
+
+function toggleProMode(){
+  ui.proMode = !ui.proMode;
+  if(ui.composer.senderId === '__style__' && !ui.proMode) ui.composer.senderId = '__system__';
+  if(ui.composer.type === 'card' && !ui.proMode) ui.composer.type = 'text';
+  renderHeader();
+  renderComposer();
+  toast(ui.proMode ? '已开启专业模式：可发送自定义卡片、插入对话中途样式变更事件' : '已关闭专业模式');
+}
+
+/* ============================================================
+   8. sidebar — settings & members
+============================================================ */
+function renderSidebar(){
+  clear(elSidebar);
+  const tabbar = h('div', { class:'tabbar' },
+    h('button', { class: ui.activeTab==='settings' ? 'active' : '', onclick:()=>{ ui.activeTab='settings'; renderSidebar(); } }, '会话设置'),
+    h('button', { class: ui.activeTab==='members' ? 'active' : '', onclick:()=>{ ui.activeTab='members'; renderSidebar(); } }, '成员')
+  );
+  const scroll = h('div', { class:'sidebar-scroll' });
+  if(ui.activeTab === 'settings') scroll.appendChild(buildSettingsTab());
+  else scroll.appendChild(buildMembersTab());
+  elSidebar.appendChild(tabbar);
+  elSidebar.appendChild(scroll);
+  syncSidebarOpen();
+}
+
+function buildSettingsTab(){
+  const frag = document.createDocumentFragment();
+
+  // chat type
+  const typeField = h('div', { class:'field' },
+    h('span', { class:'field-label' }, '会话类型'),
+    h('div', { class:'radio-row' },
+      h('div', { class:'radio-chip' + (state.chatType==='private'?' active':''), onclick:()=>{ state.chatType='private'; markDirty(); renderSidebar(); renderBrowseHeaderIfNeeded(); } }, '两人私聊'),
+      h('div', { class:'radio-chip' + (state.chatType==='group'?' active':''), onclick:()=>{ state.chatType='group'; markDirty(); renderSidebar(); renderBrowseHeaderIfNeeded(); } }, '多人群聊')
+    )
+  );
+  frag.appendChild(typeField);
+
+  // chat name
+  const nameInput = h('input', { type:'text', placeholder: state.chatType==='group' ? '群聊名称' : '对话标题（选填）', value: state.chatName });
+  nameInput.addEventListener('input', ()=>{ state.chatName = nameInput.value; markDirty(); });
+  nameInput.addEventListener('change', ()=>{ renderBrowseHeaderIfNeeded(); });
+  frag.appendChild(h('div', { class:'field' },
+    h('span', { class:'field-label' }, state.chatType==='group' ? '群聊名称' : '对话标题'),
+    nameInput
+  ));
+
+  // chat avatar (group only)
+  if(state.chatType === 'group'){
+    const avatarRow = h('div', { class:'avatar-editor' });
+    avatarRow.appendChild(buildChatAvatarNode(52));
+    const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+    fileIn.addEventListener('change', async ()=>{
+      const file = fileIn.files[0]; if(!file) return;
+      try{
+        const res = await compressImage(file, { maxDim:256, quality:0.85, maxBytes:150*1024 });
+        state.chatAvatar = res.dataUrl; markDirty(); renderSidebar(); renderBrowseHeaderIfNeeded();
+      }catch(e){ toast(e.message || '图片处理失败'); }
+    });
+    const actions = h('div', { class:'avatar-editor-actions' },
+      h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), '上传群头像'),
+      state.chatAvatar ? h('button', { class:'btn btn-ghost', onclick:()=>{ state.chatAvatar=null; markDirty(); renderSidebar(); renderBrowseHeaderIfNeeded(); } }, '移除') : null,
+      fileIn
+    );
+    avatarRow.appendChild(actions);
+    frag.appendChild(h('div', { class:'field' }, h('span', { class:'field-label' }, '群聊头像'), avatarRow));
+  }
+
+  frag.appendChild(h('hr', { class:'form-divider' }));
+
+  // background
+  const bgTypeField = h('div', { class:'field' },
+    h('span', { class:'field-label' }, '背景'),
+    h('div', { class:'radio-row' },
+      h('div', { class:'radio-chip' + (state.background.type==='color'?' active':''), onclick:()=>{ state.background.type='color'; markDirty(); renderSidebar(); applyStreamBackground(); } }, '纯色'),
+      h('div', { class:'radio-chip' + (state.background.type==='image'?' active':''), onclick:()=>{ state.background.type='image'; markDirty(); renderSidebar(); applyStreamBackground(); } }, '图片')
+    )
+  );
+  frag.appendChild(bgTypeField);
+
+  if(state.background.type === 'color'){
+    const colorInput = h('input', { type:'color', value: state.background.color || '#20242b' });
+    colorInput.addEventListener('change', ()=>{ state.background.color = colorInput.value; markDirty(); applyStreamBackground(); });
+    frag.appendChild(h('div', { class:'field' },
+      h('div', { class:'color-row' },
+        colorInput,
+        h('span', { class:'color-label' }, '背景颜色'),
+        state.background.color ? h('button', { class:'clear-color', onclick:()=>{ state.background.color=''; markDirty(); renderSidebar(); applyStreamBackground(); } }, '恢复默认') : null
+      )
+    ));
+  } else {
+    const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+    fileIn.addEventListener('change', async ()=>{
+      const file = fileIn.files[0]; if(!file) return;
+      try{
+        const res = await compressImage(file, { maxDim:1920, quality:0.8, maxBytes:1200*1024 });
+        state.background.image = res.dataUrl; markDirty(); renderSidebar(); applyStreamBackground();
+      }catch(e){ toast(e.message || '图片处理失败'); }
+    });
+    const row = h('div', { class:'field' });
+    if(state.background.image){
+      row.appendChild(h('img', { src: state.background.image, style:{width:'100%', height:'86px', objectFit:'cover', borderRadius:'8px', marginBottom:'8px', border:'1px solid var(--border-strong)'} }));
+    }
+    row.appendChild(h('div', { style:{display:'flex', gap:'8px'} },
+      h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), state.background.image ? '更换图片' : '上传背景图'),
+      state.background.image ? h('button', { class:'btn btn-ghost', onclick:()=>{ state.background.image=null; markDirty(); renderSidebar(); applyStreamBackground(); } }, '移除') : null
+    ));
+    row.appendChild(fileIn);
+    frag.appendChild(row);
+  }
+
+  frag.appendChild(h('div', { class:'field-hint' }, '背景图片过大会自动压缩后再保存。'));
+
+  return frag;
+}
+
+function applyStreamBackground(){ renderStream(); }
+function backgroundStyleFor(){ return backgroundStyleForObj(state.background); }
+
+/* Builds the segmented message stream shared by editor (all messages, revealCount=null)
+   and browse mode (progressively revealed, revealCount=n). Each segment carries its own
+   background so a mid-conversation "style change" event only re-colors what comes after it. */
+function buildSegmentedStream(timeline, editable, revealCount){
+  const messages = state.messages;
+  const n = revealCount == null ? messages.length : Math.min(revealCount, messages.length);
+  const root = h('div', { class:'stream-segments' });
+  let segDiv = null, segInner = null, segKey = null;
+  for(let idx=0; idx<n; idx++){
+    const snap = timeline.snapshots[idx];
+    const key = bgKeyFor(snap.background);
+    if(key !== segKey){
+      segInner = h('div', { class:'stream-seg-inner' });
+      segDiv = h('div', { class:'stream-seg-bg' }, segInner);
+      Object.assign(segDiv.style, backgroundStyleForObj(snap.background));
+      root.appendChild(segDiv);
+      segKey = key;
+    }
+    const node = buildMessageNode(messages[idx], idx, editable, snap);
+    if(revealCount != null && idx === n-1) node.classList.add('reveal-in');
+    segInner.appendChild(node);
+  }
+  return { root, lastInner: segInner };
+}
+
+function renderBrowseHeaderIfNeeded(){
+  if(ui.mode === 'browse') renderBrowseHeadOnly();
+}
+
+function buildMembersTab(){
+  const frag = document.createDocumentFragment();
+  const listWrap = h('div', { class:'member-list', ref:n=>elMemberList=n });
+  fillMemberList(listWrap);
+  frag.appendChild(listWrap);
+  frag.appendChild(h('button', { class:'btn btn-primary', style:{width:'100%', justifyContent:'center'}, onclick:addParticipant }, ico('plus'), '添加成员'));
+  frag.appendChild(h('hr', { class:'form-divider' }));
+  const formHost = h('div', { ref:n=>elMemberForm=n });
+  fillMemberForm(formHost);
+  frag.appendChild(formHost);
+  return frag;
+}
+let elMemberList = null, elMemberForm = null;
+
+function fillMemberList(container){
+  clear(container);
+  if(state.participants.length === 0){
+    container.appendChild(h('div', { class:'empty-hint' }, '还没有成员，点击下方"添加成员"开始创建角色。'));
+    return;
+  }
+  for(const p of state.participants){
+    const row = h('div', { class:'member-row' + (p.id===ui.selectedParticipantId ? ' selected' : ''), onclick:()=>{ ui.selectedParticipantId = p.id; fillMemberList(elMemberList); fillMemberForm(elMemberForm); } });
+    row.appendChild(buildAvatarNode(p, 30));
+    const meta = h('div', { class:'member-meta' },
+      h('div', { class:'member-name' }, p.name || '未命名成员'),
+      p.title ? h('div', { class:'member-title', style:{ color: p.titleColor || 'var(--accent)' } }, p.title) : null
+    );
+    row.appendChild(meta);
+    row.appendChild(h('span', { class:'member-align-tag' }, p.align === 'right' ? '右' : '左'));
+    container.appendChild(row);
+  }
+}
+
+function addParticipant(){
+  const p = {
+    id: genId('p'),
+    name: '新成员',
+    avatar: null,
+    title: '',
+    titleColor: '#e3a857',
+    bubbleColor: '',
+    textColor: '',
+    align: state.participants.length === 0 ? 'right' : 'left'
+  };
+  state.participants.push(p);
+  ui.selectedParticipantId = p.id;
+  markDirty();
+  fillMemberList(elMemberList);
+  fillMemberForm(elMemberForm);
+  renderComposer();
+}
+
+function fillMemberForm(container){
+  clear(container);
+  const p = getParticipant(ui.selectedParticipantId);
+  if(!p){
+    container.appendChild(h('div', { class:'field-hint' }, '选择上方成员以编辑其资料，或先添加一个新成员。'));
+    return;
+  }
+  container.appendChild(h('div', { class:'form-title' }, buildAvatarNode(p, 24), '编辑成员'));
+
+  // avatar
+  const avatarRow = h('div', { class:'avatar-editor' });
+  avatarRow.appendChild(buildAvatarNode(p, 52));
+  const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+  fileIn.addEventListener('change', async ()=>{
+    const file = fileIn.files[0]; if(!file) return;
+    try{
+      const res = await compressImage(file, { maxDim:256, quality:0.85, maxBytes:150*1024 });
+      p.avatar = res.dataUrl; markDirty();
+      fillMemberList(elMemberList); fillMemberForm(elMemberForm); renderStream();
+    }catch(e){ toast(e.message || '图片处理失败'); }
+  });
+  avatarRow.appendChild(h('div', { class:'avatar-editor-actions' },
+    h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), '上传头像'),
+    p.avatar ? h('button', { class:'btn btn-ghost', onclick:()=>{ p.avatar=null; markDirty(); fillMemberList(elMemberList); fillMemberForm(elMemberForm); renderStream(); } }, '恢复默认') : null,
+    fileIn
+  ));
+  container.appendChild(h('div', { class:'field' }, h('span', { class:'field-label' }, '头像（不上传则默认显示名字首字）'), avatarRow));
+
+  // name
+  const nameInput = h('input', { type:'text', value: p.name, placeholder:'成员名称' });
+  nameInput.addEventListener('input', ()=>{ p.name = nameInput.value; markDirty(); });
+  nameInput.addEventListener('change', ()=>{ fillMemberList(elMemberList); renderStream(); renderComposer(); });
+  container.appendChild(h('div', { class:'field' }, h('span', { class:'field-label' }, '名称'), nameInput));
+
+  // title + color
+  const titleInput = h('input', { type:'text', value: p.title, placeholder:'例如：管理员 / 未知来电' });
+  titleInput.addEventListener('input', ()=>{ p.title = titleInput.value; markDirty(); });
+  titleInput.addEventListener('change', ()=>{ fillMemberList(elMemberList); renderStream(); });
+  const titleColor = h('input', { type:'color', value: p.titleColor || '#e3a857' });
+  titleColor.addEventListener('change', ()=>{ p.titleColor = titleColor.value; markDirty(); renderStream(); fillMemberList(elMemberList); });
+  container.appendChild(h('div', { class:'field' },
+    h('span', { class:'field-label' }, '头衔'),
+    h('div', { style:{display:'flex', gap:'8px'} }, titleInput, titleColor)
+  ));
+
+  // bubble color
+  const bubbleColor = h('input', { type:'color', value: p.bubbleColor || (p.align==='right' ? '#313a48' : '#262a31') });
+  bubbleColor.addEventListener('change', ()=>{ p.bubbleColor = bubbleColor.value; markDirty(); renderStream(); });
+  container.appendChild(h('div', { class:'field' },
+    h('span', { class:'field-label' }, '对话框颜色'),
+    h('div', { class:'color-row' }, bubbleColor,
+      p.bubbleColor ? h('button', { class:'clear-color', onclick:()=>{ p.bubbleColor=''; markDirty(); renderStream(); fillMemberForm(elMemberForm); } }, '恢复默认') : h('span', { class:'color-label' }, '默认')
+    )
+  ));
+
+  // text color
+  const textColor = h('input', { type:'color', value: p.textColor || '#ece8dd' });
+  textColor.addEventListener('change', ()=>{ p.textColor = textColor.value; markDirty(); renderStream(); });
+  container.appendChild(h('div', { class:'field' },
+    h('span', { class:'field-label' }, '文字颜色'),
+    h('div', { class:'color-row' }, textColor,
+      p.textColor ? h('button', { class:'clear-color', onclick:()=>{ p.textColor=''; markDirty(); renderStream(); fillMemberForm(elMemberForm); } }, '恢复默认') : h('span', { class:'color-label' }, '默认')
+    )
+  ));
+
+  // align
+  container.appendChild(h('div', { class:'field' },
+    h('span', { class:'field-label' }, '气泡位置'),
+    h('div', { class:'radio-row' },
+      h('div', { class:'radio-chip' + (p.align==='left'?' active':''), onclick:()=>{ p.align='left'; markDirty(); renderStream(); fillMemberForm(elMemberForm); fillMemberList(elMemberList); } }, '靠左'),
+      h('div', { class:'radio-chip' + (p.align==='right'?' active':''), onclick:()=>{ p.align='right'; markDirty(); renderStream(); fillMemberForm(elMemberForm); fillMemberList(elMemberList); } }, '靠右')
+    )
+  ));
+
+  container.appendChild(h('hr', { class:'form-divider' }));
+  container.appendChild(h('button', { class:'btn btn-danger', style:{width:'100%', justifyContent:'center'}, onclick:()=>confirmDeleteParticipant(p) }, ico('trash'), '删除该成员'));
+}
+
+function confirmDeleteParticipant(p){
+  const relatedCount = state.messages.filter(m=>m.senderId===p.id).length;
+  const desc = relatedCount > 0
+    ? ('该成员发送过 ' + relatedCount + ' 条消息，删除成员后这些消息也会一并删除，且无法撤销。')
+    : '删除后无法恢复该成员的资料。';
+  openConfirmModal({
+    title: '删除成员「' + (p.name || '未命名成员') + '」？',
+    desc,
+    confirmLabel: '删除',
+    danger: true,
+    onConfirm: ()=>{
+      state.participants = state.participants.filter(x=>x.id!==p.id);
+      state.messages = state.messages.filter(m=>m.senderId!==p.id);
+      if(ui.selectedParticipantId === p.id) ui.selectedParticipantId = null;
+      if(ui.composer.senderId === p.id) ui.composer.senderId = '__system__';
+      markDirty();
+      renderSidebar(); renderStream(); renderComposer();
+    }
+  });
+}
+
+/* ============================================================
+   9. message stream (editor)
+============================================================ */
+function renderStream(){
+  clear(elStreamWrap);
+  elStreamWrap.style.backgroundImage = '';
+  elStreamWrap.style.backgroundColor = '';
+  if(state.messages.length === 0){
+    Object.assign(elStreamWrap.style, backgroundStyleForObj(state.background));
+    elStreamWrap.appendChild(h('div', { class:'stream-empty' },
+      h('div', { class:'big' }, '···'),
+      h('h3', {}, '开始编辑你的对话'),
+      h('p', {}, state.participants.length === 0
+        ? '先在左侧「成员」页签添加至少一名成员，然后在下方输入框中撰写第一条消息。'
+        : '在下方输入框选择发送人并撰写内容，添加的消息会实时显示在这里。')
+    ));
+    return;
+  }
+  const timeline = computeStyleTimeline();
+  const { root } = buildSegmentedStream(timeline, true, null);
+  elStreamWrap.appendChild(root);
+}
+
+function buildMessageNode(m, idx, editable, snapshot){
+  if(m.type === 'system'){
+    const wrap = h('div', { class:'msg-system' });
+    const span = h('span', {}, m.content || '');
+    wrap.appendChild(span);
+    if(editable){
+      wrap.appendChild(h('div', { class:'msg-controls' },
+        idx>0 ? h('button', { title:'上移', onclick:(e)=>{ e.stopPropagation(); moveMessage(idx,-1); } }, ico('up')) : null,
+        idx < state.messages.length-1 ? h('button', { title:'下移', onclick:(e)=>{ e.stopPropagation(); moveMessage(idx,1); } }, ico('down')) : null,
+        h('button', { title:'编辑', onclick:(e)=>{ e.stopPropagation(); openEditMessageModal(m); } }, ico('edit')),
+        h('button', { title:'删除', onclick:(e)=>{ e.stopPropagation(); deleteMessage(m); } }, ico('trash'))
+      ));
+    }
+    return wrap;
+  }
+  if(m.type === 'style'){
+    const wrap = h('div', { class:'msg-style' });
+    const pill = h('div', { class:'style-pill' }, ico('palette'), h('span', {}, describeStyleChange(m.styleChange)));
+    wrap.appendChild(pill);
+    if(editable){
+      wrap.appendChild(h('div', { class:'msg-controls' },
+        idx>0 ? h('button', { title:'上移', onclick:(e)=>{ e.stopPropagation(); moveMessage(idx,-1); } }, ico('up')) : null,
+        idx < state.messages.length-1 ? h('button', { title:'下移', onclick:(e)=>{ e.stopPropagation(); moveMessage(idx,1); } }, ico('down')) : null,
+        h('button', { title:'编辑', onclick:(e)=>{ e.stopPropagation(); openEditMessageModal(m); } }, ico('edit')),
+        h('button', { title:'删除', onclick:(e)=>{ e.stopPropagation(); deleteMessage(m); } }, ico('trash'))
+      ));
+    }
+    return wrap;
+  }
+  const p = getEffectiveParticipant(m.senderId, snapshot);
+  const align = p ? p.align : 'left';
+  const row = h('div', { class:'msg-row align-' + align });
+  row.appendChild(buildAvatarNode(p, 34));
+  const col = h('div', { class:'msg-col' + (m.type==='card' ? ' card-col' : '') });
+  const meta = h('div', { class:'msg-meta' });
+  meta.appendChild(h('span', { class:'msg-name' }, p ? (p.name || '未命名成员') : '（已删除成员）'));
+  if(p && p.title){ meta.appendChild(h('span', { class:'msg-title', style:{ color: p.titleColor || 'var(--accent)', background: 'color-mix(in srgb, ' + (p.titleColor||'#e3a857') + ' 18%, transparent)' } }, p.title)); }
+  if(m.time){ meta.appendChild(h('span', { class:'msg-time' }, m.time)); }
+  col.appendChild(meta);
+
+  let bubble;
+  if(m.type === 'image'){
+    bubble = h('div', { class:'bubble img-bubble', style: bubbleStyle(p) });
+    const img = h('img', { src: m.content });
+    img.addEventListener('click', ()=>openLightbox(m.content));
+    bubble.appendChild(img);
+  } else if(m.type === 'card'){
+    bubble = buildCardBubbleNode(m.card || freshCard());
+  } else {
+    bubble = h('div', { class:'bubble' + (p && p.bubbleColor ? '' : (align==='right' ? ' default-right' : ' default-left')), style: bubbleStyle(p) }, m.content || '');
+  }
+  col.appendChild(bubble);
+  row.appendChild(col);
+
+  if(editable){
+    const ctrl = h('div', { class:'msg-controls' },
+      idx>0 ? h('button', { title:'上移', onclick:(e)=>{ e.stopPropagation(); moveMessage(idx,-1); } }, ico('up')) : null,
+      idx < state.messages.length-1 ? h('button', { title:'下移', onclick:(e)=>{ e.stopPropagation(); moveMessage(idx,1); } }, ico('down')) : null,
+      h('button', { title:'编辑', onclick:(e)=>{ e.stopPropagation(); openEditMessageModal(m); } }, ico('edit')),
+      h('button', { title:'删除', onclick:(e)=>{ e.stopPropagation(); deleteMessage(m); } }, ico('trash'))
+    );
+    row.appendChild(ctrl);
+  }
+  return row;
+}
+
+/* ---- custom card bubble: title + rich blocks (text/image/table), rendered in DOM ---- */
+function buildCardBubbleNode(card){
+  const bubble = h('div', { class:'bubble card-bubble' });
+  if(card.title || card.titleColor){
+    bubble.appendChild(h('div', { class:'card-title', style: card.titleColor ? { color: card.titleColor } : {} }, card.title || ''));
+  }
+  const body = h('div', { class:'card-body' });
+  for(const blk of (card.blocks || [])){
+    if(blk.type === 'text'){
+      if(!blk.text) continue;
+      body.appendChild(h('div', { class:'card-text', style:{
+        fontWeight: blk.bold ? '700' : '400',
+        fontStyle: blk.italic ? 'italic' : 'normal',
+        textDecoration: blk.strike ? 'line-through' : 'none',
+        color: blk.color || '',
+        fontSize: (blk.size||14) + 'px'
+      } }, blk.text));
+    } else if(blk.type === 'image' && blk.src){
+      const img = h('img', { class:'card-img', src: blk.src });
+      img.addEventListener('click', ()=>openLightbox(blk.src));
+      body.appendChild(img);
+    } else if(blk.type === 'table'){
+      const table = h('table', { class:'card-table' + (blk.header ? ' has-header' : '') });
+      for(const row of (blk.rows||[])){
+        const tr = h('tr', {});
+        for(const cell of row){ tr.appendChild(h('td', {}, cell || '')); }
+        table.appendChild(tr);
+      }
+      body.appendChild(table);
+    }
+  }
+  bubble.appendChild(body);
+  return bubble;
+}
+
+function bubbleStyle(p){
+  const style = {};
+  if(p && p.bubbleColor) style.background = p.bubbleColor;
+  if(p && p.textColor) style.color = p.textColor;
+  return style;
+}
+
+function moveMessage(idx, dir){
+  const j = idx + dir;
+  if(j<0 || j>=state.messages.length) return;
+  const tmp = state.messages[idx];
+  state.messages[idx] = state.messages[j];
+  state.messages[j] = tmp;
+  markDirty();
+  renderStream();
+}
+function deleteMessage(m){
+  openConfirmModal({
+    title: '删除这条消息？',
+    desc: '删除后无法撤销。',
+    confirmLabel: '删除',
+    danger: true,
+    onConfirm: ()=>{ state.messages = state.messages.filter(x=>x.id!==m.id); markDirty(); renderStream(); }
+  });
+}
+
+function openLightbox(src){
+  const overlay = h('div', { class:'lightbox', onclick:()=>overlay.remove() }, h('img', { src }));
+  document.body.appendChild(overlay);
+}
+
+function openEditMessageModal(m){
+  if(m.type === 'card'){
+    openCardEditorModal(m.card, m.time, (card, time)=>{
+      m.card = card; m.time = time || '';
+      markDirty(); renderStream();
+    });
+    return;
+  }
+  if(m.type === 'style'){
+    openStyleChangeModal(m.styleChange, (sc)=>{
+      m.styleChange = sc;
+      markDirty(); renderStream();
+    });
+    return;
+  }
+  const isSystem = m.type === 'system';
+  const isImage = m.type === 'image';
+  let bodyNode;
+  let textArea, timeInput;
+  if(isImage){
+    bodyNode = h('div', {}, h('img', { src:m.content, style:{width:'100%', borderRadius:'8px', marginBottom:'10px'} }),
+      h('div', { class:'field-hint' }, '图片消息暂不支持替换，如需更换请删除后重新添加。'));
+  } else {
+    textArea = h('textarea', { style:{minHeight:'90px'} }, m.content || '');
+    bodyNode = h('div', {},
+      h('div', { class:'field' }, h('span', { class:'field-label' }, isSystem ? '系统提示内容' : '消息内容'), textArea),
+      !isSystem ? (function(){
+        timeInput = h('input', { type:'text', value: m.time || '', placeholder:'例如 14:23' });
+        return h('div', { class:'field' }, h('span', { class:'field-label' }, '时间（选填）'), timeInput);
+      })() : null
+    );
+  }
+  openModal({
+    title: '编辑消息',
+    bodyNode,
+    confirmLabel: '保存',
+    onConfirm: (close)=>{
+      if(!isImage){
+        m.content = textArea.value;
+        if(timeInput) m.time = timeInput.value;
+      }
+      markDirty();
+      renderStream();
+      close();
+    }
+  });
+}
+
+/* ============================================================
+   10. composer
+============================================================ */
+function renderComposer(){
+  clear(elComposer);
+  const hasParticipants = state.participants.length > 0;
+  const senderSelect = h('select', {});
+  senderSelect.appendChild(h('option', { value:'__system__' }, '— 系统提示 —'));
+  if(ui.proMode){ senderSelect.appendChild(h('option', { value:'__style__' }, '— 样式变更事件 —')); }
+  for(const p of state.participants){
+    senderSelect.appendChild(h('option', { value:p.id, selected: ui.composer.senderId===p.id }, p.name || '未命名成员'));
+  }
+  const validSpecial = ui.composer.senderId==='__system__' || (ui.proMode && ui.composer.senderId==='__style__');
+  if(!validSpecial && !getParticipant(ui.composer.senderId)){
+    ui.composer.senderId = '__system__';
+  }
+  senderSelect.value = ui.composer.senderId;
+  senderSelect.addEventListener('change', ()=>{
+    ui.composer.senderId = senderSelect.value;
+    if(ui.composer.senderId==='__system__' || ui.composer.senderId==='__style__'){ ui.composer.type='text'; }
+    renderComposer();
+  });
+
+  const isRealSender = ui.composer.senderId !== '__system__' && ui.composer.senderId !== '__style__';
+  const typeSeg = h('div', { class:'seg' },
+    h('button', { class: ui.composer.type==='text' ? 'active' : '', onclick:()=>{ ui.composer.type='text'; renderComposer(); } }, '文本'),
+    h('button', { class: ui.composer.type==='image' ? 'active' : '', disabled: !isRealSender, onclick:()=>{ if(!isRealSender) return; ui.composer.type='image'; renderComposer(); } }, ico('image'), '图片'),
+    ui.proMode ? h('button', { class: ui.composer.type==='card' ? 'active' : '', disabled: !isRealSender, onclick:()=>{ if(!isRealSender) return; ui.composer.type='card'; renderComposer(); } }, ico('cardicon'), '卡片') : null
+  );
+
+  const row1 = h('div', { class:'composer-row1' }, senderSelect, ui.composer.senderId !== '__style__' ? typeSeg : null);
+  elComposer.appendChild(row1);
+
+  if(!hasParticipants && ui.composer.senderId === '__system__'){
+    elComposer.appendChild(h('div', { class:'field-hint' }, '提示：先在左侧「成员」页签添加成员，即可以他们的身份发送消息；系统提示不需要成员即可发送。'));
+  }
+
+  const row2 = h('div', { class:'composer-row2' });
+
+  if(ui.composer.senderId === '__style__'){
+    row2.appendChild(h('div', { class:'field-hint', style:{flex:'1',margin:'0'} }, '插入一个对话中途的样式变更事件：可更改背景、对话名称/头像，或某位成员的头像/称号/气泡颜色/文字颜色，从这条事件之后的消息开始生效。'));
+    row2.appendChild(h('button', { class:'btn btn-primary', onclick:()=>{
+      openStyleChangeModal(null, (sc)=>{
+        state.messages.push({ id:genId('m'), type:'style', senderId:null, content:'', time:'', styleChange:sc });
+        markDirty(); renderStream(); renderComposer();
+        elStreamWrap.scrollTop = elStreamWrap.scrollHeight;
+      });
+    } }, ico('palette'), '配置样式变更'));
+    elComposer.appendChild(row2);
+    return;
+  }
+
+  if(ui.composer.type === 'card' && isRealSender){
+    row2.appendChild(h('div', { class:'field-hint', style:{flex:'1',margin:'0'} }, '以 ' + (getParticipant(ui.composer.senderId) ? (getParticipant(ui.composer.senderId).name||'未命名成员') : '') + ' 的身份发送一张自定义卡片。'));
+    row2.appendChild(h('button', { class:'btn btn-primary', onclick:()=>{
+      openCardEditorModal(null, '', (card, time)=>{
+        state.messages.push({ id:genId('m'), type:'card', senderId:ui.composer.senderId, content:'', time:time||'', card });
+        markDirty(); renderStream(); renderComposer();
+        elStreamWrap.scrollTop = elStreamWrap.scrollHeight;
+      });
+    } }, ico('cardicon'), '编写卡片内容'));
+    elComposer.appendChild(row2);
+    return;
+  }
+
+  if(ui.composer.type === 'text' || ui.composer.senderId === '__system__'){
+    const ta = h('textarea', { placeholder: ui.composer.senderId==='__system__' ? '输入系统提示内容，如"对方已通过验证"' : '输入消息内容…' });
+    ta.value = ui.composer.text;
+    ta.addEventListener('input', ()=>{ ui.composer.text = ta.value; });
+    ta.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){ e.preventDefault(); submitComposer(); } });
+    row2.appendChild(ta);
+    if(ui.composer.senderId !== '__system__'){
+      const timeIn = h('input', { class:'time-input', type:'text', placeholder:'时间', value: ui.composer.time });
+      timeIn.addEventListener('input', ()=>{ ui.composer.time = timeIn.value; });
+      row2.appendChild(timeIn);
+    }
+    row2.appendChild(h('button', { class:'btn btn-primary btn-icon', title:'添加消息', onclick:submitComposer }, ico('plus')));
+  } else {
+    const pickWrap = h('label', { class:'img-pick' });
+    if(ui.composer.imageData){
+      pickWrap.appendChild(h('img', { class:'img-preview-thumb', src: ui.composer.imageData }));
+      pickWrap.appendChild(h('span', {}, '已选择图片，点击可更换'));
+    } else {
+      pickWrap.appendChild(ico('upload'));
+      pickWrap.appendChild(h('span', {}, '点击选择图片（自动压缩）'));
+    }
+    const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+    fileIn.addEventListener('change', async ()=>{
+      const file = fileIn.files[0]; if(!file) return;
+      try{
+        const res = await compressImage(file, { maxDim:1600, quality:0.85, maxBytes:900*1024 });
+        ui.composer.imageData = res.dataUrl;
+        renderComposer();
+      }catch(e){ toast(e.message || '图片处理失败'); }
+    });
+    pickWrap.appendChild(fileIn);
+    row2.appendChild(pickWrap);
+    const timeIn = h('input', { class:'time-input', type:'text', placeholder:'时间', value: ui.composer.time });
+    timeIn.addEventListener('input', ()=>{ ui.composer.time = timeIn.value; });
+    row2.appendChild(timeIn);
+    row2.appendChild(h('button', { class:'btn btn-primary btn-icon', title:'添加消息', disabled: !ui.composer.imageData, onclick:submitComposer }, ico('plus')));
+  }
+  elComposer.appendChild(row2);
+}
+
+function submitComposer(){
+  const c = ui.composer;
+  if(c.senderId === '__system__'){
+    const text = (c.text || '').trim();
+    if(!text){ toast('请输入系统提示内容'); return; }
+    state.messages.push({ id:genId('m'), type:'system', senderId:null, content:text, time:'' });
+    c.text = '';
+  } else if(c.type === 'image'){
+    if(!c.imageData){ toast('请先选择图片'); return; }
+    state.messages.push({ id:genId('m'), type:'image', senderId:c.senderId, content:c.imageData, time:c.time||'' });
+    c.imageData = null; c.time = '';
+  } else {
+    const text = (c.text || '').trim();
+    if(!text){ toast('请输入消息内容'); return; }
+    state.messages.push({ id:genId('m'), type:'text', senderId:c.senderId, content:text, time:c.time||'' });
+    c.text = ''; c.time = '';
+  }
+  markDirty();
+  renderStream();
+  renderComposer();
+  elStreamWrap.scrollTop = elStreamWrap.scrollHeight;
+}
+
+/* ============================================================
+   11. modal system
+============================================================ */
+function openModal(cfg){
+  const overlay = h('div', { class:'modal-overlay' });
+  const errorBox = h('div', { class:'modal-error' });
+  function close(){ overlay.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey(e){ if(e.key==='Escape') close(); }
+  document.addEventListener('keydown', onKey);
+  const modal = h('div', { class:'modal' },
+    h('div', { class:'modal-head' }, h('h3', {}, cfg.title), cfg.desc ? h('p', {}, cfg.desc) : null),
+    h('div', { class:'modal-body' }, cfg.bodyNode, errorBox),
+    h('div', { class:'modal-foot' },
+      h('button', { class:'btn', onclick:close }, cfg.cancelLabel || '取消'),
+      h('button', { class:'btn btn-primary', onclick:()=>cfg.onConfirm(close, (msg)=>{ errorBox.textContent = msg; errorBox.classList.add('show'); }) }, cfg.confirmLabel || '确定')
+    )
+  );
+  overlay.appendChild(modal);
+  overlay.addEventListener('click', (e)=>{ if(e.target===overlay) close(); });
+  document.body.appendChild(overlay);
+  return { close, errorBox };
+}
+function openConfirmModal(cfg){
+  openModal({
+    title: cfg.title,
+    desc: cfg.desc,
+    confirmLabel: cfg.confirmLabel || '确定',
+    bodyNode: h('div'),
+    onConfirm: (close)=>{ cfg.onConfirm(); close(); }
+  });
+  // style confirm button danger if requested
+  const btns = document.querySelectorAll('.modal-foot .btn-primary');
+  if(cfg.danger && btns.length){
+    const btn = btns[btns.length-1];
+    btn.classList.remove('btn-primary'); btn.classList.add('btn-danger');
+    btn.style.background = 'var(--danger)'; btn.style.color = 'var(--danger-ink)'; btn.style.borderColor='var(--danger)';
+  }
+}
+let toastTimer = null;
+function toast(msg){
+  let el = document.getElementById('ce-toast');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'ce-toast';
+    Object.assign(el.style, {
+      position:'fixed', left:'50%', bottom:'26px', transform:'translateX(-50%)',
+      background:'var(--panel)', color:'var(--text)', border:'1px solid var(--border-strong)',
+      padding:'10px 16px', borderRadius:'8px', fontSize:'13px', zIndex:300, boxShadow:'var(--shadow)',
+      maxWidth:'86vw', textAlign:'center'
+    });
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ el.style.transition='opacity .3s'; el.style.opacity='0'; }, 2200);
+}
+
+/* ============================================================
+   11.5 pro mode — custom card editor
+============================================================ */
+function openCardEditorModal(existingCard, existingTime, onSave){
+  const draft = existingCard ? normalizeCard(existingCard) : freshCard();
+  let timeVal = existingTime || '';
+  let blocksHost;
+
+  const titleInput = h('input', { type:'text', value: draft.title, placeholder:'卡片标题（选填）' });
+  titleInput.addEventListener('input', ()=>{ draft.title = titleInput.value; });
+  const titleColor = h('input', { type:'color', value: draft.titleColor || '#e3a857' });
+  titleColor.addEventListener('change', ()=>{ draft.titleColor = titleColor.value; });
+  const titleColorClear = h('button', { class:'clear-color', hidden: !draft.titleColor, onclick:()=>{ draft.titleColor=''; titleColorClear.hidden=true; } }, '默认');
+  titleColor.addEventListener('change', ()=>{ titleColorClear.hidden = false; });
+
+  const timeInput = h('input', { type:'text', value: timeVal, placeholder:'例如 14:23' });
+  timeInput.addEventListener('input', ()=>{ timeVal = timeInput.value; });
+
+  function refillBlocks(){
+    clear(blocksHost);
+    if(draft.blocks.length === 0){
+      blocksHost.appendChild(h('div', { class:'empty-hint' }, '还没有正文内容，使用下方按钮添加文本段落、表格或图片。'));
+    }
+    draft.blocks.forEach((blk, idx)=>{
+      blocksHost.appendChild(buildBlockEditorRow(blk, idx));
+    });
+  }
+
+  function moveBlock(idx, dir){
+    const j = idx+dir;
+    if(j<0 || j>=draft.blocks.length) return;
+    const tmp = draft.blocks[idx]; draft.blocks[idx]=draft.blocks[j]; draft.blocks[j]=tmp;
+    refillBlocks();
+  }
+  function removeBlock(idx){
+    draft.blocks.splice(idx,1);
+    refillBlocks();
+  }
+
+  function buildBlockEditorRow(blk, idx){
+    const row = h('div', { class:'card-editor-block' });
+    const tag = blk.type==='text' ? '文本段落' : blk.type==='image' ? '图片' : '表格';
+    const head = h('div', { class:'card-editor-block-head' },
+      h('span', { class:'block-tag' }, tag),
+      h('div', { class:'card-editor-block-actions' },
+        idx>0 ? h('button', { title:'上移', onclick:()=>moveBlock(idx,-1) }, ico('up')) : h('button', { disabled:true }, ico('up')),
+        idx<draft.blocks.length-1 ? h('button', { title:'下移', onclick:()=>moveBlock(idx,1) }, ico('down')) : h('button', { disabled:true }, ico('down')),
+        h('button', { title:'删除', onclick:()=>removeBlock(idx) }, ico('trash'))
+      )
+    );
+    row.appendChild(head);
+
+    if(blk.type === 'text'){
+      const toolbar = h('div', { class:'rt-toolbar' });
+      const bBtn = h('button', { class:'chip-toggle b' + (blk.bold?' active':''), title:'加粗', onclick:()=>{ blk.bold=!blk.bold; bBtn.classList.toggle('active',blk.bold); } }, 'B');
+      const iBtn = h('button', { class:'chip-toggle i' + (blk.italic?' active':''), title:'斜体', onclick:()=>{ blk.italic=!blk.italic; iBtn.classList.toggle('active',blk.italic); } }, 'I');
+      const sBtn = h('button', { class:'chip-toggle s' + (blk.strike?' active':''), title:'删除线', onclick:()=>{ blk.strike=!blk.strike; sBtn.classList.toggle('active',blk.strike); } }, 'S');
+      toolbar.appendChild(bBtn); toolbar.appendChild(iBtn); toolbar.appendChild(sBtn);
+      const sizeIn = h('input', { class:'rt-size-input', type:'number', min:'10', max:'40', value:String(blk.size||14), title:'字号(px)' });
+      sizeIn.addEventListener('input', ()=>{ const v=parseInt(sizeIn.value,10); blk.size = v>=10&&v<=40 ? v : 14; });
+      toolbar.appendChild(sizeIn);
+      const colorIn = h('input', { type:'color', value: blk.color || '#ece8dd' });
+      colorIn.addEventListener('change', ()=>{ blk.color = colorIn.value; clearColorBtn.hidden = false; });
+      toolbar.appendChild(colorIn);
+      const clearColorBtn = h('button', { class:'clear-color', hidden: !blk.color, onclick:()=>{ blk.color=''; clearColorBtn.hidden=true; } }, '默认色');
+      toolbar.appendChild(clearColorBtn);
+      row.appendChild(toolbar);
+      const ta = h('textarea', { placeholder:'输入这一段的文字内容…', style:{minHeight:'60px'} }, blk.text || '');
+      ta.addEventListener('input', ()=>{ blk.text = ta.value; });
+      row.appendChild(ta);
+    } else if(blk.type === 'image'){
+      if(blk.src){ row.appendChild(h('img', { class:'card-editor-img-prev', src: blk.src })); }
+      const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+      fileIn.addEventListener('change', async ()=>{
+        const file = fileIn.files[0]; if(!file) return;
+        try{
+          const res = await compressImage(file, { maxDim:1400, quality:0.85, maxBytes:850*1024 });
+          blk.src = res.dataUrl;
+          refillBlocks();
+        }catch(e){ toast(e.message || '图片处理失败'); }
+      });
+      row.appendChild(h('div', { style:{display:'flex', gap:'8px'} },
+        h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), blk.src ? '更换图片' : '选择图片'),
+        fileIn
+      ));
+    } else if(blk.type === 'table'){
+      const toolbar = h('div', { class:'ct-toolbar' });
+      const headerChk = h('input', { type:'checkbox', checked: blk.header !== false });
+      headerChk.addEventListener('change', ()=>{ blk.header = headerChk.checked; });
+      toolbar.appendChild(h('label', { style:{display:'flex',alignItems:'center',gap:'5px',fontSize:'12.5px',color:'var(--text-dim)',cursor:'pointer'} }, headerChk, '首行为表头'));
+      toolbar.appendChild(h('button', { class:'btn', onclick:()=>{ blk.rows.forEach(r=>r.push('')); refillBlocks(); } }, '+ 列'));
+      toolbar.appendChild(h('button', { class:'btn', disabled: blk.rows[0].length<=1, onclick:()=>{ if(blk.rows[0].length<=1) return; blk.rows.forEach(r=>r.pop()); refillBlocks(); } }, '- 列'));
+      toolbar.appendChild(h('button', { class:'btn', onclick:()=>{ const cols=blk.rows[0].length; blk.rows.push(new Array(cols).fill('')); refillBlocks(); } }, '+ 行'));
+      toolbar.appendChild(h('button', { class:'btn', disabled: blk.rows.length<=1, onclick:()=>{ if(blk.rows.length<=1) return; blk.rows.pop(); refillBlocks(); } }, '- 行'));
+      row.appendChild(toolbar);
+      const grid = h('table', { class:'ct-grid' });
+      blk.rows.forEach((r, ri)=>{
+        const tr = h('tr', {});
+        r.forEach((cellVal, ci)=>{
+          const cellIn = h('input', { type:'text', value: cellVal, placeholder: ri===0 && blk.header ? '表头' : '' });
+          cellIn.addEventListener('input', ()=>{ blk.rows[ri][ci] = cellIn.value; });
+          tr.appendChild(h('td', {}, cellIn));
+        });
+        grid.appendChild(tr);
+      });
+      row.appendChild(grid);
+    }
+    return row;
+  }
+
+  blocksHost = h('div', {});
+  refillBlocks();
+
+  const addRow = h('div', { class:'card-editor-add-row' },
+    h('button', { class:'btn', onclick:()=>{ draft.blocks.push(normalizeCardBlock({type:'text', text:'', size:14})); refillBlocks(); } }, ico('plus'), '文本段落'),
+    h('button', { class:'btn', onclick:()=>{ draft.blocks.push(normalizeCardBlock({type:'table', rows:[['',''],['','']], header:true})); refillBlocks(); } }, ico('table'), '表格'),
+    h('button', { class:'btn', onclick:()=>{ draft.blocks.push(normalizeCardBlock({type:'image', src:''})); refillBlocks(); } }, ico('image'), '图片')
+  );
+
+  const body = h('div', {},
+    h('div', { class:'field' }, h('span', { class:'field-label' }, '卡片标题'),
+      h('div', { class:'card-editor-title-row' }, titleInput, titleColor, titleColorClear)
+    ),
+    h('div', { class:'field' }, h('span', { class:'field-label' }, '时间（选填）'), timeInput),
+    h('hr', { class:'form-divider' }),
+    h('span', { class:'field-label' }, '正文内容'),
+    blocksHost,
+    addRow
+  );
+
+  openModal({
+    title: existingCard ? '编辑卡片' : '新建自定义卡片',
+    desc: '支持标题、富文本段落（加粗/斜体/删除线/字号/颜色）、表格与插图，作为一条消息发送。',
+    bodyNode: body,
+    confirmLabel: '保存',
+    onConfirm: (close, showError)=>{
+      if(!draft.title.trim() && draft.blocks.length === 0){ showError('请至少填写标题或添加一些正文内容'); return; }
+      onSave(normalizeCard(draft), timeVal);
+      close();
+    }
+  });
+}
+
+/* ============================================================
+   11.6 pro mode — mid-conversation style-change modal
+============================================================ */
+function openStyleChangeModal(existingChange, onSave){
+  const draft = existingChange ? normalizeStyleChange(existingChange) : freshStyleChange();
+
+  function scRow(labelText, enabledGetter, enabledSetter, bodyBuilder){
+    const bodyWrap = h('div', { class:'sc-row-body', hidden: !enabledGetter() });
+    bodyWrap.appendChild(bodyBuilder());
+    const chk = h('input', { type:'checkbox', checked: enabledGetter() });
+    chk.addEventListener('change', ()=>{ enabledSetter(chk.checked); bodyWrap.hidden = !chk.checked; });
+    const head = h('label', { class:'sc-row-head' }, chk, labelText);
+    return h('div', { class:'sc-row' }, head, bodyWrap);
+  }
+
+  // background
+  const bgTypeChip = (type)=> h('div', { class:'radio-chip' + (draft.background.type===type?' active':''), onclick:()=>{ draft.background.type=type; refillBgBody(); } }, type==='color'?'纯色':'图片');
+  let bgBodyHost = h('div', {});
+  function refillBgBody(){
+    clear(bgBodyHost);
+    bgBodyHost.appendChild(h('div', { class:'radio-row' }, bgTypeChip('color'), bgTypeChip('image')));
+    if(draft.background.type === 'color'){
+      const colorIn = h('input', { type:'color', value: draft.background.color || '#20242b' });
+      colorIn.addEventListener('change', ()=>{ draft.background.color = colorIn.value; });
+      bgBodyHost.appendChild(h('div', { class:'field', style:{marginTop:'9px'} }, h('div', { class:'color-row' }, colorIn, h('span', {class:'color-label'}, '新背景颜色'))));
+    } else {
+      const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+      fileIn.addEventListener('change', async ()=>{
+        const file = fileIn.files[0]; if(!file) return;
+        try{
+          const res = await compressImage(file, { maxDim:1920, quality:0.8, maxBytes:1200*1024 });
+          draft.background.image = res.dataUrl; refillBgBody();
+        }catch(e){ toast(e.message || '图片处理失败'); }
+      });
+      const wrap = h('div', { class:'field', style:{marginTop:'9px'} });
+      if(draft.background.image){ wrap.appendChild(h('img', { src: draft.background.image, style:{width:'100%',height:'80px',objectFit:'cover',borderRadius:'8px',marginBottom:'8px',border:'1px solid var(--border-strong)'} })); }
+      wrap.appendChild(h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), draft.background.image?'更换图片':'上传新背景图'));
+      wrap.appendChild(fileIn);
+      bgBodyHost.appendChild(wrap);
+    }
+  }
+  refillBgBody();
+  const bgRow = scRow('更改背景', ()=>draft.background.enabled, v=>draft.background.enabled=v, ()=>bgBodyHost);
+
+  // chat name
+  const chatNameInput = h('input', { type:'text', value: draft.chatName.value, placeholder:'新的对话/群聊名称' });
+  chatNameInput.addEventListener('input', ()=>{ draft.chatName.value = chatNameInput.value; });
+  const chatNameRow = scRow('更改对话名称', ()=>draft.chatName.enabled, v=>draft.chatName.enabled=v, ()=>h('div', { class:'field' }, chatNameInput));
+
+  // chat avatar
+  let chatAvatarHost = h('div', {});
+  function refillChatAvatar(){
+    clear(chatAvatarHost);
+    const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+    fileIn.addEventListener('change', async ()=>{
+      const file = fileIn.files[0]; if(!file) return;
+      try{
+        const res = await compressImage(file, { maxDim:256, quality:0.85, maxBytes:150*1024 });
+        draft.chatAvatar.value = res.dataUrl; refillChatAvatar();
+      }catch(e){ toast(e.message || '图片处理失败'); }
+    });
+    const row = h('div', { style:{display:'flex', alignItems:'center', gap:'10px'} });
+    if(draft.chatAvatar.value){ row.appendChild(buildChatAvatarNode(40, draft.chatAvatar.value, state.chatName)); }
+    row.appendChild(h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), draft.chatAvatar.value?'更换头像':'上传新头像'));
+    row.appendChild(fileIn);
+    chatAvatarHost.appendChild(row);
+  }
+  refillChatAvatar();
+  const chatAvatarRow = scRow('更改对话头像', ()=>draft.chatAvatar.enabled, v=>draft.chatAvatar.enabled=v, ()=>chatAvatarHost);
+
+  // participant
+  let participantBodyHost = h('div', {});
+  function refillParticipantBody(){
+    clear(participantBodyHost);
+    if(state.participants.length === 0){
+      participantBodyHost.appendChild(h('div', { class:'field-hint' }, '还没有成员，请先在「成员」页签添加。'));
+      return;
+    }
+    const sel = h('select', { class:'sc-target-select' });
+    for(const p of state.participants){
+      sel.appendChild(h('option', { value:p.id, selected: draft.participant.participantId===p.id }, p.name || '未命名成员'));
+    }
+    if(!draft.participant.participantId){ draft.participant.participantId = state.participants[0].id; }
+    sel.value = draft.participant.participantId;
+    sel.addEventListener('change', ()=>{ draft.participant.participantId = sel.value; });
+    participantBodyHost.appendChild(sel);
+
+    const nameIn = h('input', { type:'text', value: draft.participant.name.value, placeholder:'新名称' });
+    nameIn.addEventListener('input', ()=>{ draft.participant.name.value = nameIn.value; });
+    participantBodyHost.appendChild(scRow('更改名称', ()=>draft.participant.name.enabled, v=>draft.participant.name.enabled=v, ()=>h('div',{class:'field'},nameIn)));
+
+    let avatarHost = h('div', {});
+    function refillAvatarField(){
+      clear(avatarHost);
+      const fileIn = h('input', { type:'file', accept:'image/*', style:{display:'none'} });
+      fileIn.addEventListener('change', async ()=>{
+        const file = fileIn.files[0]; if(!file) return;
+        try{
+          const res = await compressImage(file, { maxDim:256, quality:0.85, maxBytes:150*1024 });
+          draft.participant.avatar.value = res.dataUrl; refillAvatarField();
+        }catch(e){ toast(e.message || '图片处理失败'); }
+      });
+      const row = h('div', { style:{display:'flex',alignItems:'center',gap:'10px'} });
+      if(draft.participant.avatar.value){
+        const av = h('div', { class:'avatar', style:{width:'40px',height:'40px'} });
+        av.style.backgroundImage = 'url(' + draft.participant.avatar.value + ')';
+        row.appendChild(av);
+      }
+      row.appendChild(h('button', { class:'btn', onclick:()=>fileIn.click() }, ico('upload'), draft.participant.avatar.value?'更换头像':'上传新头像'));
+      row.appendChild(fileIn);
+      avatarHost.appendChild(row);
+    }
+    refillAvatarField();
+    participantBodyHost.appendChild(scRow('更改头像', ()=>draft.participant.avatar.enabled, v=>draft.participant.avatar.enabled=v, ()=>avatarHost));
+
+    const titleIn = h('input', { type:'text', value: draft.participant.title.value, placeholder:'新称号，例如：管理员' });
+    titleIn.addEventListener('input', ()=>{ draft.participant.title.value = titleIn.value; });
+    participantBodyHost.appendChild(scRow('更改称号', ()=>draft.participant.title.enabled, v=>draft.participant.title.enabled=v, ()=>h('div',{class:'field'},titleIn)));
+
+    const titleColorIn = h('input', { type:'color', value: draft.participant.titleColor.value || '#e3a857' });
+    titleColorIn.addEventListener('change', ()=>{ draft.participant.titleColor.value = titleColorIn.value; });
+    participantBodyHost.appendChild(scRow('更改称号颜色', ()=>draft.participant.titleColor.enabled, v=>draft.participant.titleColor.enabled=v, ()=>h('div',{class:'color-row'},titleColorIn)));
+
+    const bubbleColorIn = h('input', { type:'color', value: draft.participant.bubbleColor.value || '#313a48' });
+    bubbleColorIn.addEventListener('change', ()=>{ draft.participant.bubbleColor.value = bubbleColorIn.value; });
+    participantBodyHost.appendChild(scRow('更改气泡颜色', ()=>draft.participant.bubbleColor.enabled, v=>draft.participant.bubbleColor.enabled=v, ()=>h('div',{class:'color-row'},bubbleColorIn)));
+
+    const textColorIn = h('input', { type:'color', value: draft.participant.textColor.value || '#ece8dd' });
+    textColorIn.addEventListener('change', ()=>{ draft.participant.textColor.value = textColorIn.value; });
+    participantBodyHost.appendChild(scRow('更改文字颜色', ()=>draft.participant.textColor.enabled, v=>draft.participant.textColor.enabled=v, ()=>h('div',{class:'color-row'},textColorIn)));
+  }
+  refillParticipantBody();
+  const participantRow = scRow('更改某位成员的外观', ()=>draft.participant.enabled, v=>draft.participant.enabled=v, ()=>participantBodyHost);
+
+  const body = h('div', {},
+    h('div', { class:'field-hint', style:{marginBottom:'12px'} }, '勾选下面需要更改的项目；此事件之后的消息将使用新样式，之前的消息保持不变。'),
+    bgRow, chatNameRow, chatAvatarRow, participantRow
+  );
+
+  openModal({
+    title: existingChange ? '编辑样式变更事件' : '插入样式变更事件',
+    bodyNode: body,
+    confirmLabel: '保存',
+    onConfirm: (close, showError)=>{
+      const anyEnabled = draft.background.enabled || draft.chatName.enabled || draft.chatAvatar.enabled || draft.participant.enabled;
+      if(!anyEnabled){ showError('请至少勾选一项要更改的内容'); return; }
+      if(draft.participant.enabled && !draft.participant.participantId){ showError('请选择要更改的成员'); return; }
+      onSave(normalizeStyleChange(draft));
+      close();
+    }
+  });
+}
+
+/* ============================================================
+   12. new / open / export flows
+============================================================ */
+function onNewProject(){
+  if(!ui.dirty && state.messages.length===0 && state.participants.length===0){
+    doNewProject(); return;
+  }
+  openConfirmModal({
+    title: '新建对话？',
+    desc: '当前内容尚未导出，新建将清空所有未保存的编辑。此操作无法撤销。',
+    confirmLabel: '清空并新建',
+    danger: true,
+    onConfirm: doNewProject
+  });
+}
+function doNewProject(){
+  state = freshState();
+  ui.selectedParticipantId = null;
+  ui.composer = { senderId:'__system__', type:'text', text:'', imageData:null, time:'' };
+  ui.dirty = false;
+  ui.currentFilename = null;
+  ui.mode = 'edit';
+  elEditorRoot.hidden = false; elBrowseRoot.hidden = true;
+  renderHeader(); renderSidebar(); renderStream(); renderComposer();
+  toast('已新建空白对话');
+}
+
+function onOpenClick(){ if(fileInputRef) fileInputRef.click(); }
+function onFileChosen(e){
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  file.arrayBuffer().then(buf=>{ promptImportPassword(buf, file.name); }).catch(()=>toast('读取文件失败'));
+}
+function promptImportPassword(buffer, filename){
+  const pwInput = h('input', { type:'password', placeholder:'输入解密密钥' });
+  const body = h('div', {},
+    h('div', { class:'field' }, h('span', { class:'field-label' }, '解密密钥'), pwInput)
+  );
+  const modalRef = openModal({
+    title: '打开 ' + filename,
+    desc: '请输入创建该文件时设置的密钥。',
+    confirmLabel: '打开',
+    bodyNode: body,
+    onConfirm: async (close, showError)=>{
+      const pw = pwInput.value;
+      if(!pw){ showError('请输入密钥'); return; }
+      try{
+        const data = await decryptProject(buffer, pw);
+        state = normalizeLoadedState(data);
+        ui.selectedParticipantId = state.participants[0] ? state.participants[0].id : null;
+        ui.dirty = false;
+        ui.currentFilename = filename;
+        ui.mode = 'edit';
+        elEditorRoot.hidden = false; elBrowseRoot.hidden = true;
+        renderHeader(); renderSidebar(); renderStream(); renderComposer();
+        close();
+        toast('已打开「' + (state.chatName || '未命名对话') + '」');
+      }catch(err){
+        showError(err.message || '打开失败');
+      }
+    }
+  });
+  setTimeout(()=>pwInput.focus(), 30);
+}
+function normalizeLoadedState(data){
+  const fresh = freshState();
+  if(!data || typeof data !== 'object') return fresh;
+  fresh.chatType = data.chatType === 'group' ? 'group' : 'private';
+  fresh.chatName = typeof data.chatName === 'string' ? data.chatName : '';
+  fresh.chatAvatar = typeof data.chatAvatar === 'string' ? data.chatAvatar : null;
+  if(data.background && typeof data.background === 'object'){
+    fresh.background.type = data.background.type === 'image' ? 'image' : 'color';
+    fresh.background.color = typeof data.background.color === 'string' ? data.background.color : '';
+    fresh.background.image = typeof data.background.image === 'string' ? data.background.image : null;
+  }
+  if(Array.isArray(data.participants)){
+    fresh.participants = data.participants.map(p=>({
+      id: p.id || genId('p'),
+      name: p.name || '',
+      avatar: p.avatar || null,
+      title: p.title || '',
+      titleColor: p.titleColor || '#e3a857',
+      bubbleColor: p.bubbleColor || '',
+      textColor: p.textColor || '',
+      align: p.align === 'right' ? 'right' : 'left'
+    }));
+  }
+  if(Array.isArray(data.messages)){
+    fresh.messages = data.messages.map(m=>{
+      const type = ['image','system','card','style'].includes(m.type) ? m.type : 'text';
+      const base = {
+        id: m.id || genId('m'),
+        type,
+        senderId: m.senderId || null,
+        content: m.content || '',
+        time: m.time || ''
+      };
+      if(type === 'card') base.card = normalizeCard(m.card);
+      if(type === 'style') base.styleChange = normalizeStyleChange(m.styleChange);
+      return base;
+    });
+  }
+  return fresh;
+}
+
+function onExportClick(){
+  if(state.messages.length === 0 && state.participants.length === 0){
+    toast('对话还是空的，先添加一些内容吧');
+    return;
+  }
+  const nameInput = h('input', { type:'text', value: ui.currentFilename ? ui.currentFilename.replace(/\.ce$/i,'') : (state.chatName || '未命名对话') });
+  const pw1 = h('input', { type:'password', placeholder:'设置密钥' });
+  const pw2 = h('input', { type:'password', placeholder:'再次输入密钥' });
+  const body = h('div', {},
+    h('div', { class:'field' }, h('span', { class:'field-label' }, '文件名'), nameInput),
+    h('div', { class:'field' }, h('span', { class:'field-label' }, '加密密钥'), pw1),
+    h('div', { class:'field' }, h('span', { class:'field-label' }, '确认密钥'), pw2),
+    h('div', { class:'field-hint' }, ico('lock'), ' 请牢记此密钥。文件内容将被加密，丢失密钥后任何人（包括你自己）都无法找回内容。')
+  );
+  openModal({
+    title: '导出加密对话文件',
+    confirmLabel: '导出',
+    bodyNode: body,
+    onConfirm: async (close, showError)=>{
+      const filename = (nameInput.value || '未命名对话').trim().replace(/[\\/:*?"<>|]/g,'_');
+      if(!filename){ showError('请输入文件名'); return; }
+      if(!pw1.value){ showError('请设置密钥'); return; }
+      if(pw1.value.length < 4){ showError('密钥至少 4 位，建议使用更复杂的密钥'); return; }
+      if(pw1.value !== pw2.value){ showError('两次输入的密钥不一致'); return; }
+      try{
+        const bytes = await encryptProject(state, pw1.value);
+        downloadBytes(bytes, filename + '.ce');
+        ui.dirty = false;
+        ui.currentFilename = filename + '.ce';
+        renderHeader();
+        close();
+        toast('已导出「' + filename + '.ce」');
+      }catch(err){
+        showError('导出失败：' + (err.message || '未知错误'));
+      }
+    }
+  });
+}
+
+/* ============================================================
+   13. browse mode
+============================================================ */
+let elBrowseHead, elBrowseStreamWrap, elBrowseControls;
+function buildBrowseShell(){
+  clear(elBrowseRoot);
+  elBrowseRoot.appendChild(h('div', { class:'sprocket' }));
+  elBrowseHead = h('div', { class:'browse-head' });
+  elBrowseStreamWrap = h('div', { class:'browse-stream-wrap' });
+  elBrowseControls = h('div', { class:'browse-controls' });
+  elBrowseRoot.appendChild(elBrowseHead);
+  elBrowseRoot.appendChild(elBrowseStreamWrap);
+  elBrowseRoot.appendChild(elBrowseControls);
+  elBrowseRoot.appendChild(h('div', { class:'sprocket' }));
+}
+function resetBrowse(){
+  stopAutoplay();
+  ui.browse.revealed = 0;
+  ui.browse.playing = false;
+}
+function renderBrowse(){
+  renderBrowseHeadOnly();
+  renderBrowseStream();
+  renderBrowseControls();
+}
+function currentBrowseIdentity(){
+  const total = state.messages.length;
+  const n = Math.min(ui.browse.revealed, total);
+  if(n === 0) return { chatName: state.chatName, chatAvatar: state.chatAvatar };
+  const timeline = computeStyleTimeline();
+  const snap = n >= total ? timeline.final : timeline.snapshots[n];
+  return { chatName: snap.chatName, chatAvatar: snap.chatAvatar };
+}
+function renderBrowseHeadOnly(){
+  clear(elBrowseHead);
+  const identity = currentBrowseIdentity();
+  elBrowseHead.appendChild(h('button', { class:'btn btn-icon', title:'返回编辑', onclick:()=>{ stopAutoplay(); switchMode('edit'); } }, ico('back')));
+  elBrowseHead.appendChild(buildChatAvatarNode(32, identity.chatAvatar, identity.chatName));
+  const titleWrap = h('div', {});
+  titleWrap.appendChild(h('div', { class:'browse-head-title' }, identity.chatName || (state.chatType==='group' ? '群聊' : '私聊')));
+  const subCount = state.chatType==='group' ? (state.participants.length + ' 位成员') : '私聊';
+  titleWrap.appendChild(h('div', { class:'browse-head-sub' }, subCount));
+  elBrowseHead.appendChild(titleWrap);
+}
+function renderBrowseStream(){
+  clear(elBrowseStreamWrap);
+  elBrowseStreamWrap.style.backgroundImage = '';
+  elBrowseStreamWrap.style.backgroundColor = '';
+  const total = state.messages.length;
+  const n = Math.min(ui.browse.revealed, total);
+  if(n === 0){
+    Object.assign(elBrowseStreamWrap.style, backgroundStyleForObj(state.background));
+    return;
+  }
+  const timeline = computeStyleTimeline();
+  const { root, lastInner } = buildSegmentedStream(timeline, false, n);
+  elBrowseStreamWrap.appendChild(root);
+  if(n >= total && total > 0 && lastInner){
+    lastInner.appendChild(h('div', { class:'browse-end-hint' }, '— 对话结束 · 共 ' + total + ' 条 —'));
+  }
+  elBrowseStreamWrap.scrollTop = elBrowseStreamWrap.scrollHeight;
+}
+function renderBrowseControls(){
+  clear(elBrowseControls);
+  const total = state.messages.length;
+  const seg = h('div', { class:'seg' },
+    h('button', { class: ui.browse.playMode==='auto' ? 'active' : '', onclick:()=>{ setBrowseMode('auto'); } }, '自动播放'),
+    h('button', { class: ui.browse.playMode==='click' ? 'active' : '', onclick:()=>{ setBrowseMode('click'); } }, '点击加载')
+  );
+  const row = h('div', { class:'browse-controls-inner' });
+  row.appendChild(seg);
+
+  if(ui.browse.playMode === 'auto'){
+    const playBtn = h('button', { class:'play-lamp' + (ui.browse.playing ? ' playing' : ''), title: ui.browse.playing ? '暂停' : '播放', onclick:toggleAutoplay }, ico(ui.browse.playing ? 'pause' : 'play'));
+    row.appendChild(playBtn);
+    const intervalIn = h('input', { type:'number', min:'0.3', step:'0.1', value: String(ui.browse.intervalSec) });
+    intervalIn.addEventListener('change', ()=>{
+      let v = parseFloat(intervalIn.value); if(!v || v<0.3) v = 0.3;
+      ui.browse.intervalSec = v; intervalIn.value = String(v);
+      if(ui.browse.playing){ stopAutoplay(); startAutoplay(); }
+    });
+    row.appendChild(h('div', { class:'interval-field' }, '间隔', intervalIn, '秒'));
+  } else {
+    const nextBtn = h('button', { class:'btn btn-primary', disabled: ui.browse.revealed >= total, onclick:revealNext }, ico('next'), '加载下一条');
+    row.appendChild(nextBtn);
+  }
+
+  row.appendChild(h('button', { class:'btn btn-icon', title:'重新播放', onclick:()=>{ stopAutoplay(); ui.browse.revealed=0; ui.browse.playing=false; renderBrowseHeadOnly(); renderBrowseStream(); renderBrowseControls(); } }, ico('reset')));
+  row.appendChild(h('div', { class:'tape-counter' }, String(ui.browse.revealed).padStart(3,'0') + ' / ' + String(total).padStart(3,'0')));
+  elBrowseControls.appendChild(row);
+}
+function setBrowseMode(mode){
+  if(ui.browse.playMode === mode) return;
+  stopAutoplay();
+  ui.browse.playMode = mode;
+  ui.browse.playing = false;
+  renderBrowseControls();
+}
+function revealNext(){
+  const total = state.messages.length;
+  if(ui.browse.revealed >= total){ stopAutoplay(); return; }
+  ui.browse.revealed += 1;
+  renderBrowseHeadOnly();
+  renderBrowseStream();
+  renderBrowseControls();
+  if(ui.browse.revealed >= total) stopAutoplay();
+}
+function toggleAutoplay(){
+  if(ui.browse.playing) stopAutoplay(); else startAutoplay();
+}
+function startAutoplay(){
+  if(state.messages.length === 0) return;
+  if(ui.browse.revealed >= state.messages.length) ui.browse.revealed = 0;
+  ui.browse.playing = true;
+  renderBrowseControls();
+  ui.browse.timer = setInterval(()=>{
+    revealNext();
+  }, Math.max(300, ui.browse.intervalSec*1000));
+}
+function stopAutoplay(){
+  if(ui.browse.timer){ clearInterval(ui.browse.timer); ui.browse.timer = null; }
+  if(ui.browse.playing){ ui.browse.playing = false; }
+}
+
+/* ============================================================
+   14. video export (1:1 offline replica → mp4/webm)
+============================================================ */
+const VX = {
+  fontStack: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+  monoStack: "'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace",
+  baselineW: 720,
+  headerH: 56,
+  streamPadTop: 22,
+  streamPadBottom: 30,
+  rowPadY: 9,
+  rowGap: 9,
+  avatarSize: 34,
+  colMaxRatio: 0.72,
+  bubblePadX: 12,
+  bubblePadY: 9,
+  bubbleRadius: 14,
+  bubbleTailRadius: 4,
+  lineHeight: 22,
+  metaMarginBottom: 3,
+  blockGap: 2,
+  sysPadX: 12,
+  sysPadY: 4,
+  sysMarginY: 12,
+  sysRadius: 10,
+  imgBubblePad: 5,
+  revealAnimDur: 0.32,
+  cardColMaxRatio: 0.92,
+  cardPadX: 14,
+  cardPadY: 12,
+  cardTitleGap: 10,
+  cardBlockGap: 10,
+  cardCellPadX: 7,
+  cardCellPadY: 6,
+  cardImgGap: 0
+};
+function vxFont(px, weight, mono){
+  return (weight||400) + ' ' + px + 'px ' + (mono ? VX.monoStack : VX.fontStack);
+}
+function vxCssVar(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+function vxReadTheme(){
+  return {
+    bg: vxCssVar('--bg'),
+    bgElevated: vxCssVar('--bg-elevated'),
+    panel: vxCssVar('--panel'),
+    panelAlt: vxCssVar('--panel-alt'),
+    border: vxCssVar('--border'),
+    borderStrong: vxCssVar('--border-strong'),
+    text: vxCssVar('--text'),
+    textDim: vxCssVar('--text-dim'),
+    textFaint: vxCssVar('--text-faint'),
+    accent: vxCssVar('--accent'),
+    accentInk: vxCssVar('--accent-ink'),
+    selfBubble: vxCssVar('--self-bubble'),
+    otherBubble: vxCssVar('--other-bubble')
+  };
+}
+
+/* ---- text wrapping: mixed CJK / latin, mirrors CSS word-break:break-word ---- */
+const VX_TOKEN_RE = /[\u4e00-\u9fff\u3040-\u30ff\u31f0-\u31ff\uac00-\ud7af\uff00-\uffef]|[A-Za-z0-9'\u2019\-]+|\s+|./gu;
+function vxWrapText(ctx, text, maxWidth, fontStr){
+  ctx.font = fontStr;
+  const paragraphs = String(text == null ? '' : text).split('\n');
+  const lines = [];
+  for(const para of paragraphs){
+    if(para.length === 0){ lines.push(''); continue; }
+    const tokens = para.match(VX_TOKEN_RE) || [];
+    let cur = '';
+    for(const tok of tokens){
+      if(/^\s+$/.test(tok)){
+        if(cur === '') continue;
+        const trial = cur + tok;
+        if(ctx.measureText(trial).width <= maxWidth){ cur = trial; }
+        else { lines.push(cur); cur = ''; }
+        continue;
+      }
+      const trial = cur + tok;
+      if(ctx.measureText(trial).width <= maxWidth){
+        cur = trial;
+      } else {
+        if(cur !== ''){ lines.push(cur); cur = ''; }
+        if(ctx.measureText(tok).width > maxWidth){
+          let sub = '';
+          for(const ch of tok){
+            const t2 = sub + ch;
+            if(ctx.measureText(t2).width > maxWidth && sub !== ''){ lines.push(sub); sub = ch; }
+            else sub = t2;
+          }
+          cur = sub;
+        } else {
+          cur = tok;
+        }
+      }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+function vxRoundRectPath(ctx, x, y, w, h, r){
+  const tl = r.tl||0, tr = r.tr||0, br = r.br||0, bl = r.bl||0;
+  ctx.beginPath();
+  ctx.moveTo(x+tl, y);
+  ctx.lineTo(x+w-tr, y);
+  ctx.arcTo(x+w, y, x+w, y+tr, tr);
+  ctx.lineTo(x+w, y+h-br);
+  ctx.arcTo(x+w, y+h, x+w-br, y+h, br);
+  ctx.lineTo(x+bl, y+h);
+  ctx.arcTo(x, y+h, x, y+h-bl, bl);
+  ctx.lineTo(x, y+tl);
+  ctx.arcTo(x, y, x+tl, y, tl);
+  ctx.closePath();
+}
+
+function vxLoadImage(src){
+  return new Promise((resolve, reject)=>{
+    if(!src){ resolve(null); return; }
+    const img = new Image();
+    img.onload = ()=>{
+      if(img.decode) img.decode().then(()=>resolve(img)).catch(()=>resolve(img));
+      else resolve(img);
+    };
+    img.onerror = ()=>resolve(null);
+    img.src = src;
+  });
+}
+
+function collectAllImageUrls(){
+  const set = new Set();
+  if(state.chatAvatar) set.add(state.chatAvatar);
+  if(state.background.type === 'image' && state.background.image) set.add(state.background.image);
+  for(const p of state.participants){ if(p.avatar) set.add(p.avatar); }
+  for(const m of state.messages){
+    if(m.type === 'image' && m.content) set.add(m.content);
+    if(m.type === 'card' && m.card && Array.isArray(m.card.blocks)){
+      for(const blk of m.card.blocks){ if(blk.type==='image' && blk.src) set.add(blk.src); }
+    }
+    if(m.type === 'style' && m.styleChange){
+      const sc = m.styleChange;
+      if(sc.background && sc.background.enabled && sc.background.type==='image' && sc.background.image) set.add(sc.background.image);
+      if(sc.chatAvatar && sc.chatAvatar.enabled && sc.chatAvatar.value) set.add(sc.chatAvatar.value);
+      if(sc.participant && sc.participant.enabled && sc.participant.avatar && sc.participant.avatar.enabled && sc.participant.avatar.value) set.add(sc.participant.avatar.value);
+    }
+  }
+  return Array.from(set);
+}
+async function vxPreloadAssets(){
+  const urls = collectAllImageUrls();
+  const imagesByUrl = new Map();
+  await Promise.all(urls.map(u=>vxLoadImage(u).then(img=>{ imagesByUrl.set(u, img); })));
+  if(document.fonts && document.fonts.ready){
+    try{
+      await document.fonts.ready;
+      await Promise.all([400,600].map(w=>document.fonts.load(vxFont(16,w))));
+    }catch(e){ /* best effort */ }
+  }
+  return { imagesByUrl };
+}
+
+function vxDrawCircleImage(ctx, img, x, y, size){
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x+size/2, y+size/2, size/2, 0, Math.PI*2);
+  ctx.closePath();
+  ctx.clip();
+  const ir = img.naturalWidth / img.naturalHeight || 1;
+  let dw, dh;
+  if(ir > 1){ dh = size; dw = size*ir; } else { dw = size; dh = size/ir; }
+  ctx.drawImage(img, x+(size-dw)/2, y+(size-dh)/2, dw, dh);
+  ctx.restore();
+}
+function vxDrawLetterAvatar(ctx, letter, seed, x, y, size){
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x+size/2, y+size/2, size/2, 0, Math.PI*2);
+  ctx.closePath();
+  ctx.fillStyle = letterAvatarColor(seed);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = vxFont(Math.round(size*0.42), 600);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(letter, x+size/2, y+size/2+1);
+  ctx.restore();
+}
+/* Resolves and draws an avatar from an explicit dataURL (or a letter fallback),
+   so it works equally for a participant's base avatar or a style-change override. */
+function vxDrawAvatarUrl(ctx, avatarUrl, letter, seed, assets, x, y, size){
+  const img = avatarUrl ? assets.imagesByUrl.get(avatarUrl) : null;
+  if(img){ vxDrawCircleImage(ctx, img, x, y, size); }
+  else { vxDrawLetterAvatar(ctx, letter, seed, x, y, size); }
+}
+function vxDrawAvatar(ctx, p, assets, x, y, size){
+  vxDrawAvatarUrl(ctx, p ? p.avatar : null, firstChar(p ? p.name : '?'), p ? p.id : 'x', assets, x, y, size);
+}
+function vxDrawChatAvatar(ctx, assets, x, y, size, chatAvatarUrl, chatNameVal){
+  const avatarUrl = arguments.length > 5 ? chatAvatarUrl : state.chatAvatar;
+  const nameVal = arguments.length > 6 ? chatNameVal : state.chatName;
+  vxDrawAvatarUrl(ctx, avatarUrl, firstChar(nameVal || (state.chatType==='group'?'群':'聊')), 'chat_'+state.chatType, assets, x, y, size);
+}
+
+function vxResolveBubbleColors(p, align, theme){
+  const bg = (p && p.bubbleColor) ? p.bubbleColor : (align==='right' ? theme.selfBubble : theme.otherBubble);
+  const fg = (p && p.textColor) ? p.textColor : theme.text;
+  return { bg, fg };
+}
+
+/* ---- shared meta-line (name / title-pill / time) drawer for both plain messages and cards ---- */
+function vxDrawMetaLine(c, align, my, nameText, metaFont, p, titleW, timeW, mTime, theme, colLeft, colRight){
+  if(align==='right'){
+    let cursorX = colRight;
+    if(mTime){
+      c.font = vxFont(10.5,400,true);
+      c.fillStyle = theme.textFaint;
+      c.textAlign = 'right'; c.textBaseline='alphabetic';
+      c.fillText(mTime, cursorX, my+11);
+      cursorX -= (timeW+6);
+    }
+    if(p && p.title){
+      const tColor = p.titleColor || theme.accent;
+      const pillW = titleW;
+      const px = cursorX - pillW;
+      c.save(); c.globalAlpha=0.18; c.fillStyle=tColor;
+      vxRoundRectPath(c, px, my, pillW, 15, {tl:8,tr:8,br:8,bl:8}); c.fill(); c.restore();
+      c.fillStyle = tColor; c.font = vxFont(10.5,600); c.textAlign='center'; c.textBaseline='middle';
+      c.fillText(p.title, px+pillW/2, my+8);
+      cursorX = px - 6;
+    }
+    c.font = metaFont; c.fillStyle = theme.text; c.textAlign='right'; c.textBaseline='alphabetic';
+    c.fillText(nameText, cursorX, my+11);
+  } else {
+    let cursorX = colLeft;
+    c.font = metaFont; c.fillStyle = theme.text; c.textAlign='left'; c.textBaseline='alphabetic';
+    c.fillText(nameText, cursorX, my+11);
+    cursorX += metaWidthOfName(c, nameText, metaFont);
+    if(p && p.title){
+      const tColor = p.titleColor || theme.accent;
+      const pillW = titleW;
+      cursorX += 6;
+      c.save(); c.globalAlpha=0.18; c.fillStyle=tColor;
+      vxRoundRectPath(c, cursorX, my, pillW, 15, {tl:8,tr:8,br:8,bl:8}); c.fill(); c.restore();
+      c.fillStyle = tColor; c.font = vxFont(10.5,600); c.textAlign='center'; c.textBaseline='middle';
+      c.fillText(p.title, cursorX+pillW/2, my+8);
+      cursorX += pillW;
+    }
+    if(mTime){
+      cursorX += 6;
+      c.font = vxFont(10.5,400,true); c.fillStyle = theme.textFaint; c.textAlign='left'; c.textBaseline='alphabetic';
+      c.fillText(mTime, cursorX, my+11);
+    }
+  }
+}
+
+/* ---- lays out a custom card's title + rich blocks (text/image/table) inside maxWidth,
+   shrinking to content width unless it contains an image or table (which use full width) ---- */
+function vxLayoutCard(ctx, card, maxWidth, theme, assets){
+  const innerW = Math.max(20, maxWidth - VX.cardPadX*2);
+  const items = [];
+  let cursorY = VX.cardPadY;
+  let any = false;
+  let widestLine = 0;
+  let forceFull = false;
+
+  const hasTitle = !!(card.title && card.title.trim());
+  if(hasTitle){
+    const titleFont = vxFont(14.5, 700);
+    ctx.font = titleFont;
+    const lines = vxWrapText(ctx, card.title, innerW, titleFont);
+    const lh = 19;
+    for(const ln of lines){ widestLine = Math.max(widestLine, ctx.measureText(ln).width); }
+    items.push({ type:'title', y:cursorY, lines, font:titleFont, lineHeight:lh, color: card.titleColor||'' });
+    cursorY += lines.length*lh + 9;
+    items.push({ type:'divider', y:cursorY });
+    cursorY += 1 + VX.cardTitleGap;
+    any = true;
+  }
+
+  const blocks = Array.isArray(card.blocks) ? card.blocks : [];
+  blocks.forEach(blk=>{
+    if(blk.type === 'text' && blk.text){
+      if(any) cursorY += VX.cardBlockGap;
+      const size = blk.size||14, weight = blk.bold?700:400;
+      const fontStr = vxFont(size, weight);
+      ctx.font = fontStr;
+      const lines = vxWrapText(ctx, blk.text, innerW, fontStr);
+      const lh = Math.round(size*1.5);
+      for(const ln of lines){ widestLine = Math.max(widestLine, ctx.measureText(ln).width); }
+      items.push({ type:'text', y:cursorY, lines, font:fontStr, lineHeight:lh, color: blk.color||'', strike:!!blk.strike, size });
+      cursorY += lines.length*lh;
+      any = true;
+    } else if(blk.type === 'image' && blk.src){
+      if(any) cursorY += VX.cardBlockGap;
+      const img = assets.imagesByUrl.get(blk.src);
+      let w, h2;
+      if(img && img.naturalWidth){ w = Math.min(img.naturalWidth, innerW); h2 = w*(img.naturalHeight/img.naturalWidth); }
+      else { w = innerW; h2 = innerW*0.6; }
+      items.push({ type:'image', y:cursorY, h:h2, img, w });
+      cursorY += h2;
+      any = true; forceFull = true;
+    } else if(blk.type === 'table'){
+      if(any) cursorY += VX.cardBlockGap;
+      const rows = (blk.rows && blk.rows.length) ? blk.rows : [['','']];
+      const cols = Math.max(1, rows[0].length);
+      const colW = innerW / cols;
+      const cellFont = vxFont(12.5, 400);
+      const headerFont = vxFont(12.5, 700);
+      const rowLines = [];
+      const rowHeights = [];
+      rows.forEach((row, ri)=>{
+        const isHeader = blk.header !== false && ri === 0;
+        const f = isHeader ? headerFont : cellFont;
+        let maxLines = 1;
+        const cellLines = row.map(cellText=>{
+          const ls = vxWrapText(ctx, cellText||'', Math.max(10, colW - VX.cardCellPadX*2), f);
+          const useLines = ls.length ? ls : [''];
+          maxLines = Math.max(maxLines, useLines.length);
+          return useLines;
+        });
+        rowLines.push(cellLines);
+        rowHeights.push(maxLines*16 + VX.cardCellPadY*2);
+      });
+      const tableH = rowHeights.reduce((a,b)=>a+b, 0);
+      items.push({ type:'table', y:cursorY, h:tableH, rowLines, rowHeights, colW, cols, header: blk.header!==false, cellFont, headerFont });
+      cursorY += tableH;
+      any = true; forceFull = true;
+    }
+  });
+
+  cursorY += VX.cardPadY;
+  const totalH = Math.max(cursorY, VX.cardPadY*2 + 24);
+  const width = forceFull ? maxWidth : Math.min(maxWidth, Math.max(widestLine + VX.cardPadX*2, 90));
+
+  function draw(c, boxX, boxY){
+    const radii = {tl:VX.bubbleRadius,tr:VX.bubbleRadius,br:VX.bubbleTailRadius,bl:VX.bubbleRadius};
+    c.save();
+    vxRoundRectPath(c, boxX, boxY, width, totalH, radii);
+    c.clip();
+    c.fillStyle = theme.panel || theme.bgElevated;
+    c.fillRect(boxX, boxY, width, totalH);
+    for(const it of items){
+      const ix = boxX + VX.cardPadX;
+      const iy = boxY + it.y;
+      if(it.type === 'title'){
+        c.font = it.font; c.fillStyle = it.color || theme.text; c.textAlign='left'; c.textBaseline='alphabetic';
+        let ly = iy + 14;
+        for(const ln of it.lines){ c.fillText(ln, ix, ly); ly += it.lineHeight; }
+      } else if(it.type === 'divider'){
+        c.strokeStyle = theme.border; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(boxX, iy+0.5); c.lineTo(boxX+width, iy+0.5); c.stroke();
+      } else if(it.type === 'text'){
+        c.font = it.font; c.fillStyle = it.color || theme.text; c.textAlign='left'; c.textBaseline='alphabetic';
+        const baseOff = Math.round(it.size*0.78);
+        let ly = iy + baseOff;
+        for(const ln of it.lines){
+          c.fillText(ln, ix, ly);
+          if(it.strike){
+            const lw = c.measureText(ln).width;
+            c.save(); c.strokeStyle = it.color || theme.text; c.lineWidth = Math.max(1, it.size/14);
+            c.beginPath(); c.moveTo(ix, ly-it.size*0.32); c.lineTo(ix+lw, ly-it.size*0.32); c.stroke(); c.restore();
+          }
+          ly += it.lineHeight;
+        }
+      } else if(it.type === 'image'){
+        if(it.img){ c.drawImage(it.img, ix, iy, it.w, it.h); }
+        else { c.fillStyle = theme.bgElevated; c.fillRect(ix, iy, it.w, it.h); }
+      } else if(it.type === 'table'){
+        let ty = iy;
+        it.rowHeights.forEach((rh, ri)=>{
+          const isHeader = it.header && ri===0;
+          if(isHeader){ c.fillStyle = theme.panelAlt || theme.bgElevated; c.fillRect(ix, ty, it.cols*it.colW, rh); }
+          for(let ci=0; ci<it.cols; ci++){
+            const cx = ix + ci*it.colW;
+            c.strokeStyle = theme.borderStrong || theme.border; c.lineWidth = 1;
+            c.strokeRect(cx+0.5, ty+0.5, it.colW-1, rh-1);
+            c.font = isHeader ? it.headerFont : it.cellFont;
+            c.fillStyle = theme.text; c.textAlign='left'; c.textBaseline='alphabetic';
+            const cellLines = it.rowLines[ri][ci];
+            let cly = ty + VX.cardCellPadY + 11;
+            for(const ln of cellLines){ c.fillText(ln, cx+VX.cardCellPadX, cly); cly += 16; }
+          }
+          ty += rh;
+        });
+      }
+    }
+    c.restore();
+    c.save();
+    c.strokeStyle = theme.borderStrong || theme.border;
+    c.lineWidth = 1;
+    vxRoundRectPath(c, boxX+0.5, boxY+0.5, width-1, totalH-1, radii);
+    c.stroke();
+    c.restore();
+  }
+
+  return { width, height: totalH, draw };
+}
+
+/* ---- layout pass: pure function of message list + content width, run once per export ---- */
+function vxComputeLayout(ctx, contentW, theme, assets){
+  const blocks = [];
+  let y = VX.streamPadTop;
+  const colMaxWidth = contentW * VX.colMaxRatio;
+  const cardColMaxWidth = contentW * VX.cardColMaxRatio;
+  const msgs = state.messages;
+  const timeline = computeStyleTimeline();
+  for(let i=0;i<msgs.length;i++){
+    const m = msgs[i];
+    if(i>0) y += VX.blockGap;
+    if(m.type === 'system'){
+      const label = m.content || '';
+      const fontStr = vxFont(11.5, 400);
+      ctx.font = fontStr;
+      const textW = ctx.measureText(label).width;
+      const pillH = 11.5*1.3 + VX.sysPadY*2;
+      const blockTop = y;
+      const blockH = VX.sysMarginY*2 + pillH;
+      blocks.push({
+        index: i, top: blockTop, height: blockH, bottom: blockTop + blockH,
+        draw(c){
+          const pillW = textW + VX.sysPadX*2;
+          const px = contentW/2 - pillW/2;
+          const py = blockTop + VX.sysMarginY;
+          c.save();
+          c.fillStyle = theme.textFaint;
+          c.globalAlpha = 0.16;
+          vxRoundRectPath(c, px, py, pillW, pillH, {tl:VX.sysRadius,tr:VX.sysRadius,br:VX.sysRadius,bl:VX.sysRadius});
+          c.fill();
+          c.globalAlpha = 1;
+          c.fillStyle = theme.textFaint;
+          c.font = fontStr;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(label, contentW/2, py + pillH/2 + 1);
+          c.restore();
+        }
+      });
+      y = blockTop + blockH;
+      continue;
+    }
+
+    if(m.type === 'style'){
+      const label = describeStyleChange(m.styleChange);
+      const fontStr = vxFont(11.5, 400);
+      ctx.font = fontStr;
+      const textW = ctx.measureText(label).width;
+      const pillH = 11.5*1.3 + VX.sysPadY*2;
+      const blockTop = y;
+      const blockH = VX.sysMarginY*2 + pillH;
+      blocks.push({
+        index: i, top: blockTop, height: blockH, bottom: blockTop + blockH,
+        draw(c){
+          const pillW = Math.min(contentW*0.9, textW + VX.sysPadX*2 + 16);
+          const px = contentW/2 - pillW/2;
+          const py = blockTop + VX.sysMarginY;
+          c.save();
+          c.fillStyle = theme.accent;
+          c.globalAlpha = 0.16;
+          vxRoundRectPath(c, px, py, pillW, pillH, {tl:VX.sysRadius,tr:VX.sysRadius,br:VX.sysRadius,bl:VX.sysRadius});
+          c.fill();
+          c.globalAlpha = 1;
+          c.fillStyle = theme.accent;
+          c.font = fontStr;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(label, contentW/2, py + pillH/2 + 1);
+          c.restore();
+        }
+      });
+      y = blockTop + blockH;
+      continue;
+    }
+
+    const snap = timeline.snapshots[i];
+    const p = getEffectiveParticipant(m.senderId, snap);
+    const align = p ? p.align : 'left';
+    const metaFont = vxFont(12, 600);
+    ctx.font = metaFont;
+    const nameText = p ? (p.name || '未命名成员') : '（已删除成员）';
+    let metaWidth = ctx.measureText(nameText).width;
+    let titleW = 0;
+    if(p && p.title){
+      ctx.font = vxFont(10.5, 600);
+      titleW = ctx.measureText(p.title).width + 12;
+      metaWidth += 6 + titleW;
+    }
+    let timeW = 0;
+    if(m.time){
+      ctx.font = vxFont(10.5, 400, true);
+      timeW = ctx.measureText(m.time).width;
+      metaWidth += 6 + timeW;
+    }
+    const metaH = 16;
+
+    if(m.type === 'card'){
+      const card = m.card || freshCard();
+      const cardLayout = vxLayoutCard(ctx, card, cardColMaxWidth, theme, assets);
+      const colWidth = Math.min(cardColMaxWidth, Math.max(metaWidth, cardLayout.width));
+      const colHeight = metaH + VX.metaMarginBottom + cardLayout.height;
+      const rowContentH = Math.max(VX.avatarSize, colHeight);
+      const blockTop = y;
+      const blockH = VX.rowPadY*2 + rowContentH;
+      const avatarX = align==='right' ? (contentW - 4 - VX.avatarSize) : 4;
+      const avatarY = blockTop + blockH - VX.rowPadY - VX.avatarSize;
+      let colLeft, colRight;
+      if(align === 'right'){ colRight = avatarX - VX.rowGap; colLeft = colRight - colWidth; }
+      else { colLeft = avatarX + VX.avatarSize + VX.rowGap; colRight = colLeft + colWidth; }
+      const colTop = blockTop + blockH - VX.rowPadY - colHeight;
+      blocks.push({
+        index: i, top: blockTop, height: blockH, bottom: blockTop + blockH,
+        draw(c){
+          vxDrawAvatar(c, p, assets, avatarX, avatarY, VX.avatarSize);
+          const my = colTop;
+          vxDrawMetaLine(c, align, my, nameText, metaFont, p, titleW, timeW, m.time, theme, colLeft, colRight);
+          const boxY = my + metaH + VX.metaMarginBottom;
+          const boxX = align==='right' ? (colRight - cardLayout.width) : colLeft;
+          cardLayout.draw(c, boxX, boxY);
+        }
+      });
+      y = blockTop + blockH;
+      continue;
+    }
+
+    let bubbleW = 0, bubbleH = 0, lines = [], img = null, imgW = 0, imgH = 0;
+    if(m.type === 'image'){
+      img = assets.imagesByUrl.get(m.content);
+      const maxImgW = colMaxWidth - VX.imgBubblePad*2;
+      if(img && img.naturalWidth){
+        imgW = Math.min(img.naturalWidth, maxImgW);
+        imgH = imgW * (img.naturalHeight / img.naturalWidth);
+      } else {
+        imgW = maxImgW; imgH = maxImgW * 0.66;
+      }
+      bubbleW = imgW + VX.imgBubblePad*2;
+      bubbleH = imgH + VX.imgBubblePad*2;
+    } else {
+      const maxTextWidth = colMaxWidth - VX.bubblePadX*2;
+      lines = vxWrapText(ctx, m.content || '', maxTextWidth, vxFont(14,400));
+      ctx.font = vxFont(14,400);
+      let maxLineW = 0;
+      for(const ln of lines){ maxLineW = Math.max(maxLineW, ctx.measureText(ln).width); }
+      bubbleW = Math.min(colMaxWidth, Math.max(maxLineW + VX.bubblePadX*2, 24));
+      bubbleH = lines.length*VX.lineHeight + VX.bubblePadY*2;
+    }
+
+    const colWidth = Math.min(colMaxWidth, Math.max(metaWidth, bubbleW));
+    const colHeight = metaH + VX.metaMarginBottom + bubbleH;
+    const rowContentH = Math.max(VX.avatarSize, colHeight);
+    const blockTop = y;
+    const blockH = VX.rowPadY*2 + rowContentH;
+
+    const avatarX = align==='right' ? (contentW - 4 - VX.avatarSize) : 4;
+    const avatarY = blockTop + blockH - VX.rowPadY - VX.avatarSize;
+    let colLeft, colRight;
+    if(align === 'right'){
+      colRight = avatarX - VX.rowGap;
+      colLeft = colRight - colWidth;
+    } else {
+      colLeft = avatarX + VX.avatarSize + VX.rowGap;
+      colRight = colLeft + colWidth;
+    }
+    const colTop = blockTop + blockH - VX.rowPadY - colHeight;
+
+    blocks.push({
+      index: i, top: blockTop, height: blockH, bottom: blockTop + blockH,
+      draw(c){
+        vxDrawAvatar(c, p, assets, avatarX, avatarY, VX.avatarSize);
+        const my = colTop;
+        vxDrawMetaLine(c, align, my, nameText, metaFont, p, titleW, timeW, m.time, theme, colLeft, colRight);
+
+        const bubbleY = my + metaH + VX.metaMarginBottom;
+        const bubbleX = align==='right' ? (colRight - bubbleW) : colLeft;
+        const radii = align==='right'
+          ? {tl:VX.bubbleRadius,tr:VX.bubbleRadius,br:VX.bubbleTailRadius,bl:VX.bubbleRadius}
+          : {tl:VX.bubbleRadius,tr:VX.bubbleRadius,br:VX.bubbleRadius,bl:VX.bubbleTailRadius};
+        if(m.type === 'image'){
+          c.save();
+          vxRoundRectPath(c, bubbleX, bubbleY, bubbleW, bubbleH, radii);
+          c.clip();
+          c.fillStyle = theme.bgElevated;
+          c.fillRect(bubbleX, bubbleY, bubbleW, bubbleH);
+          if(img){
+            c.drawImage(img, bubbleX+VX.imgBubblePad, bubbleY+VX.imgBubblePad, imgW, imgH);
+          }
+          c.restore();
+        } else {
+          const colors = vxResolveBubbleColors(p, align, theme);
+          c.save();
+          vxRoundRectPath(c, bubbleX, bubbleY, bubbleW, bubbleH, radii);
+          c.fillStyle = colors.bg;
+          c.fill();
+          c.fillStyle = colors.fg;
+          c.font = vxFont(14,400);
+          c.textAlign = 'left';
+          c.textBaseline = 'alphabetic';
+          let ly = bubbleY + VX.bubblePadY + 15;
+          for(const ln of lines){
+            c.fillText(ln, bubbleX+VX.bubblePadX, ly);
+            ly += VX.lineHeight;
+          }
+          c.restore();
+        }
+      }
+    });
+    y = blockTop + blockH;
+  }
+  return { blocks, totalHeight: y, timeline };
+}
+function metaWidthOfName(c, text, fontStr){ c.font = fontStr; return c.measureText(text).width; }
+
+function vxDrawBackground(ctx, W, H, theme, assets, bgState){
+  const bg = bgState || state.background;
+  if(bg.type === 'image' && bg.image){
+    const img = assets.imagesByUrl.get(bg.image);
+    if(img){
+      const ir = img.naturalWidth / img.naturalHeight;
+      const cr = W / H;
+      let dw, dh, dx, dy;
+      if(ir > cr){ dh = H; dw = H*ir; } else { dw = W; dh = W/ir; }
+      dx = (W-dw)/2; dy = (H-dh)/2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      return;
+    }
+  }
+  ctx.fillStyle = bg.color || theme.bg;
+  ctx.fillRect(0, 0, W, H);
+}
+function vxDrawHeader(ctx, W, headerH, theme, assets, chatNameVal, chatAvatarVal){
+  const nameVal = arguments.length > 5 ? chatNameVal : state.chatName;
+  const avatarVal = arguments.length > 6 ? chatAvatarVal : state.chatAvatar;
+  ctx.save();
+  ctx.fillStyle = theme.bgElevated;
+  ctx.fillRect(0, 0, W, headerH);
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, headerH-0.5); ctx.lineTo(W, headerH-0.5); ctx.stroke();
+  const ax = 16, aSize = 32, ay = headerH/2 - aSize/2;
+  vxDrawChatAvatar(ctx, assets, ax, ay, aSize, avatarVal, nameVal);
+  const tx = ax + aSize + 11;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = theme.text;
+  ctx.font = vxFont(14.5, 600);
+  const title = nameVal || (state.chatType==='group' ? '群聊' : '私聊');
+  ctx.fillText(title, tx, headerH/2 - 3);
+  ctx.fillStyle = theme.textFaint;
+  ctx.font = vxFont(11.5, 400, true);
+  const sub = state.chatType==='group' ? (state.participants.length + ' 位成员') : '私聊';
+  ctx.fillText(sub, tx, headerH/2 + 13);
+  ctx.restore();
+}
+function vxDrawEndHint(ctx, contentW, x, y, theme, total){
+  ctx.save();
+  ctx.fillStyle = theme.textFaint;
+  ctx.font = vxFont(12, 400, true);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('— 对话结束 · 共 ' + total + ' 条 —', x + contentW/2, y);
+  ctx.restore();
+}
+
+/* ---- mime / bitrate selection ---- */
+function vxPickMime(){
+  const candidates = [
+    { mime:'video/mp4;codecs=avc1.640028', ext:'mp4' },
+    { mime:'video/mp4;codecs=h264', ext:'mp4' },
+    { mime:'video/mp4', ext:'mp4' },
+    { mime:'video/webm;codecs=vp9', ext:'webm' },
+    { mime:'video/webm;codecs=vp8', ext:'webm' },
+    { mime:'video/webm', ext:'webm' }
+  ];
+  for(const c of candidates){
+    if(window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.mime)) return c;
+  }
+  return null;
+}
+function vxComputeBitrate(w, h, fps){
+  let bps = w*h*fps*0.06;
+  bps = Math.max(1200000, Math.min(bps, 12000000));
+  return Math.round(bps);
+}
+
+/* ---- settings modal ---- */
+const VX_PRESETS = [
+  { id:'p720x1280', label:'竖屏 720×1280（9:16）', w:720, h:1280 },
+  { id:'p1080x1920', label:'竖屏 1080×1920（9:16）', w:1080, h:1920 },
+  { id:'p800x800', label:'方形 800×800（1:1）', w:800, h:800 },
+  { id:'p1280x720', label:'横屏 1280×720（16:9）', w:1280, h:720 },
+  { id:'custom', label:'自定义尺寸', w:null, h:null }
+];
+function onExportVideoClick(){
+  if(state.messages.length === 0){
+    toast('对话还是空的，先添加一些内容吧');
+    return;
+  }
+  if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream){
+    toast('当前浏览器不支持视频导出，换用较新的 Chrome / Edge / Safari 试试');
+    return;
+  }
+  const presetSel = h('select', {});
+  for(const pr of VX_PRESETS){ presetSel.appendChild(h('option', { value:pr.id }, pr.label)); }
+  const customW = h('input', { type:'number', min:'240', max:'2160', value:'720' });
+  const customH = h('input', { type:'number', min:'240', max:'2160', value:'1280' });
+  const customRow = h('div', { class:'field', hidden:true }, h('span', {class:'field-label'},'自定义宽 × 高（像素）'),
+    h('div', { style:{display:'flex',gap:'8px'} }, customW, customH)
+  );
+  presetSel.addEventListener('change', ()=>{ customRow.hidden = presetSel.value !== 'custom'; });
+
+  const intervalIn = h('input', { type:'number', min:'0.3', step:'0.1', value:String(ui.browse.intervalSec) });
+  const leadIn = h('input', { type:'number', min:'0', step:'0.1', value:'0.6' });
+  const tailIn = h('input', { type:'number', min:'0', step:'0.5', value:'2' });
+  const fpsSel = h('select', {},
+    h('option', {value:'24'}, '24 fps'),
+    h('option', {value:'30', selected:true}, '30 fps'),
+    h('option', {value:'60'}, '60 fps')
+  );
+  const headerChk = h('input', { type:'checkbox', checked:true });
+  const estimateEl = h('div', { class:'field-hint' });
+
+  function refreshEstimate(){
+    const n = state.messages.length;
+    const interval = Math.max(0.3, parseFloat(intervalIn.value)||1.5);
+    const lead = Math.max(0, parseFloat(leadIn.value)||0);
+    const tail = Math.max(0, parseFloat(tailIn.value)||0);
+    const secs = lead + n*interval + tail;
+    const mime = vxPickMime();
+    const fmt = mime ? (mime.ext==='mp4' ? 'MP4' : 'WebM（当前浏览器不支持直接生成 MP4）') : '不支持';
+    estimateEl.textContent = '预计视频时长约 ' + secs.toFixed(1) + ' 秒，导出格式：' + fmt + '。导出按真实时长录制，请让此页面保持在前台，导出期间请勿切换标签页。';
+  }
+  intervalIn.addEventListener('input', refreshEstimate);
+  leadIn.addEventListener('input', refreshEstimate);
+  tailIn.addEventListener('input', refreshEstimate);
+  refreshEstimate();
+
+  // ---- brightness compensation (browsers commonly re-encode captured canvas
+  // frames into limited-range YUV for webm/mp4, which visibly lifts blacks and
+  // raises perceived brightness compared to the on-screen canvas). Let the
+  // user dial in a pre-compensation so the exported file looks right. ----
+  const brightnessIn = h('input', { type:'range', min:'-40', max:'20', step:'1', value:String(ui.exportBrightness) });
+  const brightnessVal = h('span', { style:{minWidth:'46px',textAlign:'right',fontFamily:'var(--font-mono)',fontSize:'12.5px',color:'var(--text-dim)'} }, (ui.exportBrightness>0?'+':'')+ui.exportBrightness+'%');
+  const previewCanvas = h('canvas', { width:'220', height:'300', style:{width:'110px',height:'150px',borderRadius:'8px',border:'1px solid var(--border-strong)',flex:'none',background:'#000'} });
+  const previewHint = h('div', { class:'field-hint', style:{margin:'0',flex:'1'} }, '左侧为调整后的渲染画面预览（浏览器内实时效果，非最终编码结果）。若导出后的视频仍偏亮，可继续调低；若偏暗，可调高或调回 0。');
+  const brightnessRow = h('div', { style:{display:'flex',alignItems:'center',gap:'10px'} }, brightnessIn, brightnessVal);
+  const previewRow = h('div', { style:{display:'flex',gap:'12px',alignItems:'flex-start',marginTop:'10px'} }, previewCanvas, previewHint);
+
+  let previewState = null;
+  async function preparePreview(){
+    try{
+      const assets = await vxPreloadAssets();
+      const theme = vxReadTheme();
+      const pw = previewCanvas.width, ph = previewCanvas.height;
+      const scale = pw / VX.baselineW;
+      const logicalW = VX.baselineW;
+      const logicalH = ph / scale;
+      const padX = logicalW * 0.05;
+      const availW = logicalW - padX*2;
+      const contentW = Math.min(640, availW);
+      const contentX = (logicalW - contentW) / 2;
+      const pctx = previewCanvas.getContext('2d', { alpha:false });
+      const layout = vxComputeLayout(pctx, contentW, theme, assets);
+      previewState = { pctx, theme, assets, layout, contentX, logicalW, logicalH, scale };
+      drawPreview();
+    }catch(e){ /* preview is best-effort only */ }
+  }
+  function drawPreview(){
+    if(!previewState) return;
+    const { pctx, theme, assets, layout, contentX, logicalW, logicalH, scale } = previewState;
+    const headerH = headerChk.checked ? VX.headerH : 0;
+    const b = parseFloat(brightnessIn.value) || 0;
+    const finalState = layout.timeline.final;
+    pctx.setTransform(scale, 0, 0, scale, 0, 0);
+    pctx.filter = b ? ('brightness(' + (1 + b/100) + ')') : 'none';
+    vxDrawBackground(pctx, logicalW, logicalH, theme, assets, finalState.background);
+    pctx.save();
+    pctx.beginPath();
+    pctx.rect(0, headerH, logicalW, logicalH - headerH);
+    pctx.clip();
+    pctx.translate(contentX, headerH);
+    for(const block of layout.blocks){
+      if(block.top > logicalH) break;
+      block.draw(pctx);
+    }
+    pctx.restore();
+    if(headerH > 0) vxDrawHeader(pctx, logicalW, headerH, theme, assets, finalState.chatName, finalState.chatAvatar);
+    pctx.filter = 'none';
+  }
+  brightnessIn.addEventListener('input', ()=>{
+    const v = parseInt(brightnessIn.value,10)||0;
+    brightnessVal.textContent = (v>0?'+':'')+v+'%';
+    ui.exportBrightness = v;
+    drawPreview();
+  });
+  headerChk.addEventListener('change', drawPreview);
+  preparePreview();
+
+  const body = h('div', {},
+    h('div', { class:'field' }, h('span', {class:'field-label'}, '视频尺寸'), presetSel),
+    customRow,
+    h('div', { class:'field' }, h('span', {class:'field-label'}, '每条消息间隔（秒）'), intervalIn),
+    h('div', { class:'field' }, h('span', {class:'field-label'}, '开场停留（秒）'), leadIn),
+    h('div', { class:'field' }, h('span', {class:'field-label'}, '结尾停留（秒）'), tailIn),
+    h('div', { class:'field' }, h('span', {class:'field-label'}, '帧率'), fpsSel),
+    h('div', { class:'field', style:{display:'flex',alignItems:'center',gap:'8px'} }, headerChk, h('span', {class:'color-label'}, '视频中显示对话头部（名称/头像）')),
+    h('div', { class:'field' },
+      h('span', {class:'field-label'}, '导出亮度补偿'),
+      h('div', { class:'field-hint', style:{marginTop:'0',marginBottom:'8px'} }, '不同浏览器 / 系统在把画面录制成视频时，会做一次颜色编码转换，这一步经常会让导出的视频看起来比编辑器里更亮。如果你遇到这种情况，可以把亮度调低一些来补偿。'),
+      brightnessRow,
+      previewRow
+    ),
+    estimateEl
+  );
+
+  openModal({
+    title: '导出对话视频',
+    desc: '按当前浏览设置逐条还原对话，离线录制为本地视频文件，不会上传到任何服务器。',
+    confirmLabel: '开始导出',
+    bodyNode: body,
+    onConfirm: (close, showError)=>{
+      const mime = vxPickMime();
+      if(!mime){ showError('当前浏览器不支持视频导出'); return; }
+      let w, h2;
+      const preset = VX_PRESETS.find(p=>p.id===presetSel.value);
+      if(preset && preset.id !== 'custom'){ w = preset.w; h2 = preset.h; }
+      else { w = parseInt(customW.value,10)||720; h2 = parseInt(customH.value,10)||1280; }
+      w = Math.max(240, Math.min(2160, Math.round(w/2)*2));
+      h2 = Math.max(240, Math.min(2160, Math.round(h2/2)*2));
+      const interval = Math.max(0.3, parseFloat(intervalIn.value)||1.5);
+      const lead = Math.max(0, parseFloat(leadIn.value)||0);
+      const tail = Math.max(0, parseFloat(tailIn.value)||0);
+      const fps = parseInt(fpsSel.value,10)||30;
+      const showHeader = !!headerChk.checked;
+      const brightness = parseInt(brightnessIn.value,10)||0;
+      ui.exportBrightness = brightness;
+      close();
+      startVideoExport({ width:w, height:h2, interval, lead, tail, fps, showHeader, mime, brightness });
+    }
+  });
+}
+
+/* ---- progress overlay ---- */
+function vxBuildOverlay(){
+  const bar = h('div', { style:{ height:'8px', borderRadius:'5px', background:'var(--panel-alt)', overflow:'hidden', marginTop:'12px' } });
+  const fill = h('div', { style:{ height:'100%', width:'0%', background:'var(--accent)', transition:'width .12s linear' } });
+  bar.appendChild(fill);
+  const label = h('div', { class:'field-hint', style:{marginTop:'8px'} }, '准备中…');
+  const cancelBtn = h('button', { class:'btn btn-danger' }, '取消导出');
+  const modal = h('div', { class:'modal', style:{maxWidth:'380px'} },
+    h('div', { class:'modal-head' }, h('h3', {}, '正在导出视频'), h('p', {}, '请保持此页面在前台，关闭或切换标签页可能导致导出失败。')),
+    h('div', { class:'modal-body' }, bar, label),
+    h('div', { class:'modal-foot' }, cancelBtn)
+  );
+  const overlay = h('div', { class:'modal-overlay' }, modal);
+  document.body.appendChild(overlay);
+  let cancelled = false;
+  cancelBtn.addEventListener('click', ()=>{ cancelled = true; cancelBtn.disabled = true; label.textContent = '正在停止…'; });
+  return {
+    el: overlay,
+    isCancelled: ()=>cancelled,
+    update(pct, msg){ fill.style.width = Math.max(0,Math.min(100,pct*100)) + '%'; if(msg) label.textContent = msg; },
+    close(){ overlay.remove(); }
+  };
+}
+
+/* ---- bake a settled block to an offscreen bitmap at full output resolution ----
+   Re-running block.draw() (text shaping, roundRect paths, fills) for every
+   already-revealed message on every single animation frame is the main cost
+   behind export stutter/low effective fps: the per-frame draw cost grows with
+   the number of revealed messages, so the achievable real-time capture rate
+   collapses well below whatever fps was requested. Baking each block once
+   into its own canvas and blitting that bitmap afterwards turns an O(n)
+   vector re-render into an O(1) image copy per block per frame. ---- */
+function vxBakeBlock(block, contentW, scale){
+  const off = document.createElement('canvas');
+  off.width = Math.max(1, Math.round(contentW * scale));
+  off.height = Math.max(1, Math.round(block.height * scale));
+  const octx = off.getContext('2d');
+  octx.scale(scale, scale);
+  octx.translate(0, -block.top);
+  block.draw(octx);
+  return off;
+}
+
+/* ---- main export engine ---- */
+async function startVideoExport(opts){
+  ui.exporting = true;
+  const overlay = vxBuildOverlay();
+  let canvas = null;
+  try{
+    overlay.update(0, '正在加载图片与字体…');
+    const assets = await vxPreloadAssets();
+    const theme = vxReadTheme();
+
+    canvas = document.createElement('canvas');
+    canvas.width = opts.width;
+    canvas.height = opts.height;
+    Object.assign(canvas.style, { position:'fixed', left:'-99999px', top:'0', pointerEvents:'none' });
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d', { alpha:false });
+
+    // Normalize all layout math to a fixed logical width (VX.baselineW), then
+    // uniformly scale the canvas transform to the actual output resolution.
+    // This makes the conversation content scale up with the chosen resolution
+    // instead of staying pinned at a fixed pixel size with extra blank margin.
+    const scale = opts.width / VX.baselineW;
+    const logicalW = VX.baselineW;
+    const logicalH = opts.height / scale;
+
+    const padX = logicalW * 0.05;
+    const availW = logicalW - padX*2;
+    const contentW = Math.min(640, availW);
+    const contentX = (logicalW - contentW) / 2;
+
+    const layout = vxComputeLayout(ctx, contentW, theme, assets);
+    const total = state.messages.length;
+    const headerH = opts.showHeader ? VX.headerH : 0;
+    const viewportH = logicalH - headerH;
+
+    const revealTimes = [];
+    let tCursor = opts.lead;
+    for(let i=0;i<total;i++){ revealTimes.push(tCursor); tCursor += opts.interval; }
+    const totalDuration = tCursor + opts.tail;
+
+    const bitrate = vxComputeBitrate(opts.width, opts.height, opts.fps);
+    const stream = canvas.captureStream(opts.fps);
+    let recorder;
+    try{
+      recorder = new MediaRecorder(stream, { mimeType: opts.mime.mime, videoBitsPerSecond: bitrate });
+    }catch(e){
+      recorder = new MediaRecorder(stream, { mimeType: opts.mime.mime });
+    }
+    const chunks = [];
+    recorder.ondataavailable = (e)=>{ if(e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(resolve=>{ recorder.onstop = resolve; });
+
+    const scrollRef = { y:0, lastT:0 };
+    const useBrightnessPass = !!opts.brightness;
+    const brightnessFilter = useBrightnessPass ? ('brightness(' + (1 + opts.brightness/100) + ')') : 'none';
+
+    // Bake one background bitmap per distinct background state that appears across the
+    // conversation's timeline (mid-conversation "style change" events can swap the
+    // background), so each frame only needs a cheap blit instead of a redraw.
+    const bgCacheByKey = new Map();
+    function ensureBgBaked(bgSt){
+      const key = bgKeyFor(bgSt);
+      if(bgCacheByKey.has(key)) return bgCacheByKey.get(key);
+      const c = document.createElement('canvas');
+      c.width = canvas.width; c.height = canvas.height;
+      const cctx = c.getContext('2d', { alpha:false });
+      cctx.scale(scale, scale);
+      vxDrawBackground(cctx, logicalW, logicalH, theme, assets, bgSt);
+      bgCacheByKey.set(key, c);
+      return c;
+    }
+    ensureBgBaked(state.background);
+    for(const snap of layout.timeline.snapshots){ ensureBgBaked(snap.background); }
+    function bgCanvasForRevealed(revealedCount){
+      const bgSt = revealedCount <= 0 ? state.background : layout.timeline.snapshots[revealedCount-1].background;
+      return ensureBgBaked(bgSt);
+    }
+    function identityForRevealed(revealedCount){
+      if(revealedCount <= 0) return { chatName: state.chatName, chatAvatar: state.chatAvatar };
+      const snap = layout.timeline.snapshots[revealedCount-1];
+      return { chatName: snap.chatName, chatAvatar: snap.chatAvatar };
+    }
+
+    // ctx.filter forces a raster compositing pass on every single operation
+    // it's active for. Instead of leaving it on for the background + every
+    // block + the header (N+2 filtered draws per frame), compose the whole
+    // frame unfiltered on a scratch canvas and apply the filter exactly once
+    // per frame as a single full-frame copy. When no brightness compensation
+    // is set, skip the scratch canvas entirely and draw straight to `ctx`.
+    const rawCanvas = useBrightnessPass ? document.createElement('canvas') : null;
+    if(rawCanvas){ rawCanvas.width = canvas.width; rawCanvas.height = canvas.height; }
+    const rawCtx = rawCanvas ? rawCanvas.getContext('2d', { alpha:false }) : null;
+
+    function drawAt(elapsed){
+      let revealedCount = 0;
+      while(revealedCount < total && elapsed >= revealTimes[revealedCount]) revealedCount++;
+
+      const dctx = useBrightnessPass ? rawCtx : ctx;
+      dctx.setTransform(1, 0, 0, 1, 0, 0);
+      dctx.drawImage(bgCanvasForRevealed(revealedCount), 0, 0);
+      dctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+      const lastIdx = revealedCount - 1;
+      let lastAnimT = 1;
+      if(lastIdx >= 0){
+        const dt = elapsed - revealTimes[lastIdx];
+        lastAnimT = Math.min(1, dt / VX.revealAnimDur);
+      }
+
+      const contentBottom = revealedCount>0 ? layout.blocks[revealedCount-1].bottom : 0;
+      const allDone = revealedCount >= total && total>0;
+      const extra = allDone ? 40 : 0;
+      const targetScroll = Math.max(0, contentBottom + VX.streamPadBottom + extra - viewportH);
+      const dt2 = Math.max(0, elapsed - scrollRef.lastT);
+      scrollRef.lastT = elapsed;
+      const speed = 9;
+      scrollRef.y += (targetScroll - scrollRef.y) * Math.min(1, speed*dt2);
+      if(Math.abs(targetScroll-scrollRef.y) < 0.5) scrollRef.y = targetScroll;
+
+      dctx.save();
+      dctx.beginPath();
+      dctx.rect(0, headerH, logicalW, viewportH);
+      dctx.clip();
+      dctx.translate(contentX, headerH - scrollRef.y);
+      for(let i=0;i<revealedCount;i++){
+        const block = layout.blocks[i];
+        if(i === lastIdx && lastAnimT < 1){
+          dctx.save();
+          dctx.globalAlpha = lastAnimT;
+          dctx.translate(0, (1-lastAnimT)*10);
+          block.draw(dctx);
+          dctx.restore();
+        } else {
+          // Settled blocks: draw once into a cached bitmap, then just blit it.
+          if(!block.cache) block.cache = vxBakeBlock(block, contentW, scale);
+          const pt = dctx.getTransform().transformPoint({ x:0, y:block.top });
+          dctx.save();
+          dctx.setTransform(1,0,0,1,0,0);
+          dctx.drawImage(block.cache, pt.x, pt.y);
+          dctx.restore();
+        }
+      }
+      if(allDone){
+        vxDrawEndHint(dctx, contentW, 0, layout.totalHeight + 16, theme, total);
+      }
+      dctx.restore();
+
+      if(headerH > 0){
+        const identity = identityForRevealed(revealedCount);
+        vxDrawHeader(dctx, logicalW, headerH, theme, assets, identity.chatName, identity.chatAvatar);
+      }
+
+      if(useBrightnessPass){
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.filter = brightnessFilter;
+        ctx.drawImage(rawCanvas, 0, 0);
+        ctx.filter = 'none';
+      }
+    }
+
+    drawAt(0);
+    recorder.start();
+    const startPerf = performance.now();
+    const videoTrack = stream.getVideoTracks()[0];
+    const canForceFrame = videoTrack && typeof videoTrack.requestFrame === 'function';
+    let frameCount = 0;
+
+    await new Promise((resolve)=>{
+      let lastUiT = -1;
+      function frame(){
+        if(overlay.isCancelled()){ resolve(); return; }
+        const elapsed = (performance.now() - startPerf) / 1000;
+        drawAt(Math.min(elapsed, totalDuration));
+        frameCount++;
+        // Some browsers only sample the canvas on their own internal timer
+        // for captureStream(fps); explicitly pushing a frame after every
+        // draw (where supported) avoids depending on that timer lining up
+        // with our draw cadence.
+        if(canForceFrame){ try{ videoTrack.requestFrame(); }catch(e){} }
+        // Touching the DOM every animation frame (up to the display's refresh
+        // rate) competes with canvas drawing + encoding for main-thread time.
+        // The progress label only needs to look continuous to a human, so
+        // throttle it instead of updating on every single frame.
+        if(elapsed - lastUiT >= 0.12 || elapsed >= totalDuration){
+          lastUiT = elapsed;
+          const revealedCount = Math.min(total, revealTimes.filter(t=>elapsed>=t).length);
+          overlay.update(elapsed/totalDuration, '正在录制… ' + revealedCount + ' / ' + total + ' 条消息，' + elapsed.toFixed(1) + 's / ' + totalDuration.toFixed(1) + 's');
+        }
+        if(elapsed >= totalDuration){ resolve(); return; }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+
+    const actualElapsed = (performance.now() - startPerf) / 1000;
+    const measuredDrawFps = actualElapsed>0 ? (frameCount/actualElapsed) : 0;
+
+    const wasCancelled = overlay.isCancelled();
+    if(recorder.state !== 'inactive') recorder.stop();
+    await stopped;
+    stream.getTracks().forEach(t=>t.stop());
+
+    if(wasCancelled){
+      overlay.close();
+      toast('已取消导出');
+      return;
+    }
+
+    const blob = new Blob(chunks, { type: opts.mime.mime });
+    const base = (ui.currentFilename ? ui.currentFilename.replace(/\.ce$/i,'') : (state.chatName || '对话')).replace(/[\\/:*?"<>|]/g,'_');
+    const filename = base + '.' + opts.mime.ext;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+
+    overlay.close();
+    const fpsNote = '（页面实际绘制帧率约 ' + measuredDrawFps.toFixed(1) + ' fps，目标 ' + opts.fps + ' fps；若导出文件仍显示 25fps 但播放顺畅，多半是 WebM 容器没有固定帧率字段、播放器/属性面板按默认值显示，不代表真实帧数有问题）';
+    toast('已导出「' + filename + '」' + (opts.mime.ext==='webm' ? '（当前浏览器暂不支持直接生成 MP4，已导出 WebM，可用剪辑软件转换）' : '') + fpsNote);
+  }catch(err){
+    overlay.close();
+    toast('导出失败：' + (err && err.message ? err.message : '未知错误'));
+  }finally{
+    if(canvas) canvas.remove();
+    ui.exporting = false;
+  }
+}
+
+/* ============================================================
+   15. init
+============================================================ */
+function init(){
+  applyTheme();
+  buildShell();
+  applyStreamBackground();
+  window.addEventListener('beforeunload', (e)=>{
+    if(ui.dirty || ui.exporting){ e.preventDefault(); e.returnValue = ''; }
+  });
+}
+init();
+})();
+</script>
+</body>
+</html>
